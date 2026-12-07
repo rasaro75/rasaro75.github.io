@@ -180,7 +180,7 @@ const enableSpeechButton = ref(translatePhrase("For this device, you must click 
 
 const wordlistMainMenu = connectionStore.getUseServer ?
   "command scroll up down sign log in register my account subscribe subscriber explain play lee chess on line engine engines ignore mute listen show landing return done install" :
-  "command scroll up down my account explain play lee chess on line engine engines ignore mute listen show landing return done install"   // standalone: no accounts or subscriptions
+  "command scroll up down my account preferences explain play lee chess on line engine engines ignore mute listen show landing return done install"   // standalone: no accounts or subscriptions
 const wordlistTrigger = ref(0)
 
 const disableAudioCanBeHeard = ref(false)
@@ -241,7 +241,13 @@ var isSubscriber = connectionStore.getIsSubscriber
 
 const dummyRef = ref(connectionStore.getDummy)
 
-const youLoginRegisterText = ref((dummyRef.value == 0) ? myAccountString.value : registerSigninString.value)
+// standalone has no accounts: only preferences and support
+function accountMenuText() {
+  if (!connectionStore.getUseServer)
+    return translateEnglishWords("Preferences & Support")
+  return (dummyRef.value == 0) ? myAccountString.value : registerSigninString.value
+}
+const youLoginRegisterText = ref(accountMenuText())
 const isSubscriberDisabledFlag = ref(isSubscriber != 1)
 const subscribeText = ref(translateEnglishWords("Subscribe"))
 const subscriberText = ref(translateEnglishWords("Subscriber"))
@@ -405,7 +411,7 @@ function afterStartupCallbackRoutine(stuffChanged) {
   isSubscriber = connectionStore.getIsSubscriber
   dummyRef.value = connectionStore.getDummy
   
-  youLoginRegisterText.value = (dummyRef.value == 0) ? "My Account, Preferences & Support" : "Register / Signin, Preferences & Support"
+  youLoginRegisterText.value = accountMenuText()
   isSubscriberDisabledFlag.value = isSubscriber != 1
   subscriberText.value = (isSubscriberDisabledFlag.value) ? "Subscribe!" : "Subscriber: " +
                 connectionStore.getSubscriberExpireDisplayString
@@ -679,7 +685,7 @@ function parseCommands(words,currentWordIndex) {
           }
       }
       
-      if (currentWord == "my" || currentWord == "account" || currentWord == "register" ||
+      if (currentWord == "my" || currentWord == "account" || currentWord == "register" || currentWord == "preferences" ||
                       ((currentWord == "log" || currentWord == "sign") && (nextWord == "in" || nextWord == "off")))  {
           return ["account", ""]
       }
