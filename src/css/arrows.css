@@ -1,0 +1,71 @@
+.cm-chessboard .arrow-default .arrow-head {
+  fill: blue;
+  fill-rule: nonzero;
+  fill-opacity: 1; }
+
+.cm-chessboard .arrow-default .arrow-line {
+  stroke: blue;
+  stroke-linecap: round;
+  opacity: 0.5; }
+
+.cm-chessboard .arrow-danger .arrow-head {
+  fill: red;
+  fill-rule: nonzero;
+  fill-opacity: 1; }
+
+.cm-chessboard .arrow-danger .arrow-line {
+  stroke: red;
+  stroke-linecap: round;
+  opacity: 0.5; }
+
+.cm-chessboard .arrow-yellow .arrow-head {
+    fill: yellow;
+    fill-rule: nonzero;
+    fill-opacity: 1; }
+  
+.cm-chessboard .arrow-yellow .arrow-line {
+    stroke: yellow;
+    stroke-linecap: round;
+    opacity: .9; }
+
+.cm-chessboard .arrow-green .arrow-head {
+    fill: #808000;
+    fill-rule: nonzero;
+    fill-opacity: 1; }
+    
+.cm-chessboard .arrow-green .arrow-line {
+    stroke: #808000;
+    stroke-linecap: round;
+    opacity: 0.9; }
+
+.cm-chessboard .arrow-red .arrow-head {
+  fill: #b30000;
+  fill-rule: nonzero;
+  fill-opacity: 1; }
+  
+.cm-chessboard .arrow-red .arrow-line {
+  stroke: #b30000;
+  stroke-linecap: round;
+  opacity: 0.9; }
+
+.cm-chessboard .arrow-blue .arrow-head {
+  fill: #0054e9;
+  fill-rule: nonzero;
+  fill-opacity: 1; }
+
+.cm-chessboard .arrow-blue .arrow-line {
+  stroke: #0054e9;
+  stroke-linecap: round;
+  opacity: 0.9; }
+
+.cm-chessboard .arrow-pointy .arrow-head {
+  fill: black;
+  fill-rule: nonzero;
+  fill-opacity: 1; }
+
+.cm-chessboard .arrow-pointy .arrow-line {
+  stroke: black;
+  stroke-linecap: round;
+  opacity: 0.5; }
+
+/*# sourceMappingURL=arrows.css.map */

@@ -1,0 +1,56 @@
+# Builds the standalone version and publishes it at https://verbalchess.github.io
+# on every push to main (and on request: Actions -> Publish -> Run workflow).
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one publish at a time; a newer push replaces one still waiting
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The speech models (about 245 MB) are kept between runs; they change
+      # only when scripts/get-models.mjs does.
+      - uses: actions/cache@v4
+        with:
+          path: public/vosk-model-*.zip
+          key: speech-models-${{ hashFiles('scripts/get-models.mjs') }}
+
+      - run: npm run get-models
+
+      - run: npm run build:standalone
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

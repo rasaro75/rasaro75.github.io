@@ -1,0 +1,5 @@
+2023-02-02  Explain title & message for Lichess Challenge
+2023-02-03  Game Review needs to get gameid from "getGameId"
+2023-02-07  Engine Menu "Explain" done needs to go back to Menu
+            Trap for no speech recognition
+2023-02-09  Add 'command list moves' and 'command speak moves'

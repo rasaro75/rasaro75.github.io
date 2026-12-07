@@ -1,0 +1,32 @@
+# Keeps the project's own copy of the Vosk speech models (Apache 2.0, by Alpha
+# Cephei) in the "speech-models" release, so the app doesn't depend on any one
+# website. Run by hand (Actions -> Speech models -> Run workflow) once, and
+# again after changing the list in scripts/get-models.mjs.
+name: Speech models
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm run get-models
+
+      - name: Put the models in the speech-models release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view speech-models >/dev/null 2>&1 || \
+            gh release create speech-models --title "Speech models" \
+              --notes "Vosk speech models (Apache 2.0) by Alpha Cephei, https://alphacephei.com/vosk/models. scripts/get-models.mjs downloads them from here."
+          gh release upload speech-models public/vosk-model-*.zip --clobber

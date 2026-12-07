@@ -1,0 +1,124 @@
+/*! chessboard.js v1.0.0 | (c) 2019 Chris Oakman | MIT License chessboardjs.com/license */
+
+.clearfix-7da63 {
+  clear: both;
+}
+
+.board-b72b1 {
+  border: 2px solid #404040;
+  box-sizing: content-box;
+}
+
+.square-55d63 {
+  float: left;
+  position: relative;
+
+  /* disable any native browser highlighting */
+  -webkit-touch-callout: none;
+    -webkit-user-select: none;
+     -khtml-user-select: none;
+       -moz-user-select: none;
+        -ms-user-select: none;
+            user-select: none;
+}
+
+.bad-move-background-henry {
+  /*box-shadow: inset 0 0 300px 300px red;*/
+  color: red;
+}
+
+.good-move-background-henry {
+  background-color: green;
+}
+
+.white-1e1d7 {
+  background-color: #f0d9b5;
+  color: #b58863;
+}
+
+.black-3c85d {
+  background-color: #b58863;
+  color: #f0d9b5;
+}
+
+.white-1e1d7-chessvis-dark {
+  background-color: #9C92AD;
+  color: #784F8B;
+}
+
+.black-3c85d-chessvis-dark {
+  background-color: #784F8B;
+  color: #9C92AD;
+}
+
+.white-1e1d7-lichess-dark {
+  background-color: rgb(142,131,111);
+  color: #784F8B;
+}
+
+.black-3c85d-lichess-dark {
+  background-color: rgb(105,83,62);
+  color: #9C92AD;
+}
+
+.highlight1-32417, .highlight2-9c5d2 {
+  box-shadow: inset 0 0 3px 3px yellow;
+}
+
+.notation-322f9-inside {
+  cursor: default;
+  font-family : Abel, sans-serif;
+  font-size: 14px;
+  position: absolute;
+}
+
+.notation-322f9-outside {
+  cursor: default;
+  font-family : Abel, sans-serif;
+  font-size: 14px;
+}
+
+.notation-322f9-color-dark {
+  color : #fff;
+}
+.notation-322f9-color-light {
+  color : #000;
+}
+
+.alpha-d2270-inside {
+  bottom: -3px;
+  right: 0px;
+}
+
+.alpha-d2270-inside-g {
+  bottom: 0px;
+  right: 0px;
+}
+
+.alpha-d2270-outside {
+  bottom: -3px;
+  text-align: center;
+}
+
+.alpha-d2270-outside-g {
+  bottom: 0px;
+  text-align: center;
+}
+
+.numeric-fc462-inside {
+  top: -3px;
+  left: 0px;
+}
+
+.numeric-fc462-outside {
+  top : 30%;
+  left: 40%;
+  position:absolute;
+
+}
+
+#canvas {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}

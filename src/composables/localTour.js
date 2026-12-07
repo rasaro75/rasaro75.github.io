@@ -1,0 +1,53 @@
+// The Explanation Tour without the server (connectionStore.useServer false).
+//
+// The tour pages already ship with the app (public/assets/doc_html, with
+// translations in deepl/). get5_verbal_tour.php reads those same files and
+// splits them at their <section> tags; this does the same in the browser and
+// answers with the same JSON fields, so ExplainTour.vue's processing is unchanged.
+// As in the PHP (in_array on the section's attribute values):
+//   an attribute whose value is exactly "title" (class="title")  the tour's title
+//   an attribute whose value is exactly "new"   (class="new")    a "new" page -> new0, ...
+//   anything else, including class="all" and class="new all"     a page       -> page0, ...
+
+const DOC_DIRECTORY = "/assets/doc_html"
+
+async function fetchPage(url) {
+  const response = await fetch(url)
+  return response.ok ? await response.text() : null
+}
+
+// formData: screen, language (as sent to get5_verbal_tour.php).
+export async function localTourPages(formData, callback) {
+  const screen = String(formData.screen || "")
+  const language = String(formData.language || "en")
+
+  let source = null
+  if (/^[A-Za-z0-9_]+$/.test(screen)) {
+    if (language != "en")
+      source = await fetchPage(DOC_DIRECTORY + "/deepl/" + screen + "_" + language + ".html")
+    if (source == null)          // no translation yet: the English page, as the server does
+      source = await fetchPage(DOC_DIRECTORY + "/" + screen + ".html")
+  }
+
+  const reply = { page_count : 0, new_count : 0, title : "The Explanation Tour", language : language }
+
+  if (source == null) {
+    reply.page_count = 1
+    reply.page0 = "<h3>Explanation</h3><p>Sorry, there is no explanation for this screen yet.</p>"
+    callback(reply)
+    return
+  }
+
+  const page = new DOMParser().parseFromString(source, "text/html")
+  for (const section of page.querySelectorAll("section")) {
+    const values = Array.from(section.attributes).map((attribute) => attribute.value)
+    if (values.includes("title"))
+      reply.title = section.innerHTML
+    else
+    if (values.includes("new"))
+      reply["new" + reply.new_count++] = section.innerHTML
+    else
+      reply["page" + reply.page_count++] = section.innerHTML
+  }
+  callback(reply)
+}

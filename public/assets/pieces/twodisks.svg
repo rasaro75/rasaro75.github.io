@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!--
+
+LICENSE
+=======
+
+Chess pieces
+~~~~~~~~~~~~
+
+The chess pieces in this sprite are copies from Wikimedia Commons
+https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard
+
+License: Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Authors:
+- https://en.wikipedia.org/wiki/User:Cburnett
+- https://en.wikipedia.org/wiki/User:Rfc1394
+
+modified by shaack (https://shaack.com) for the usage in cm-chessboard.
+https://github.com/shaack/cm-chessboard
+
+-->
+<svg width="40px" height="40px" viewBox="0 0 40 40" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <title>cm-chessboard pieces and markers sprite</title>
+    <desc>Chess pieces and markers for the cm-chessboard (https://shaack.com/projekte/cm-chessboard/).</desc>
+
+    <g id="wk" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+    <g id="wq" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+    <g id="wb" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+    <g id="wn" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+    <g id="wr" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+    <g id="wp" transform="translate(2.000000, 2.000000)" fill="#ffffff">
+        <circle cx="18" cy="18" r="15" stroke="#f5f2d0" stroke-width="3" fill="#FFFFFF" />
+    </g>
+
+    <g id="bk" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+    <g id="bq" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+    <g id="bb" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+    <g id="bn" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+    <g id="br" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+    <g id="bp" transform="translate(2.000000, 2.000000)" fill="#000000">
+        <circle cx="18" cy="18" r="15" stroke="#313639" stroke-width="3" fill="#000000" />
+    </g>
+
+</svg>

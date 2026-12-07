@@ -1,0 +1,182 @@
+<html>
+   <head>
+    <style>
+      .title {
+        font-weight: bold;
+        font-size: 20px;
+        border: 5px solid red; /* Sets a 5px solid red border */
+        padding: 5px;
+        margin: 5px;
+      }
+      .all {
+        border: 2px solid red; /* Sets a 5px solid red border */
+        padding: 5px;
+        margin: 5px;
+      }
+    </style>
+  </head>
+<body>
+<section class="all">
+<h3>Play chess using only your voice!</h3>
+<p>There are two approaches to verbally specifying a move:</p>
+<ul>
+  <li>
+    <b>Algebraic Notation</b> - If you've ever read a chess book then <b>Nf3, e4, Bb5</b> will look familiar
+  </li>
+  <li><b>From/To Board Coordinates</b> - There's no need to <i>think</i> in notation, all you need are the coordinates of the square
+     where the piece is moving <b>from</b> and where it is going to move <b>to</b>
+  </li>
+</ul>
+</section>
+<section class="all">
+<h3>Algebraic Notation</h3>
+<p>Does <b>Nf3, Bb5, exf4</b> look familiar? If so, you know <b>Algebraic Notation</b> and you can speak that to indicate the moves to make.</p>
+<p>Just one note: you'll be saying the piece name (~rook~, ~knight~, ~bishop~, ~queen~, ~king~) and not the letter (R, N, B, Q, K).</p>
+</section>
+<section class="all">
+<h3>Board Coordinate Basics</h3>
+<p>Each square on the board is identified by a <b>~file~</b> and <b>~rank~</b>.</p>
+<ul>
+  <li>
+    <b>~file~</b> - labeled "a" to "h". The columns start with "a" at the rook closest to the queen through 
+                  "h" at the rook closest to the king.
+  </li>
+  <li>
+    <b>~rank~</b> - numbered from 1 to 8. The rows start with #1 being for the white pieces to #8 for the black pieces.
+  </li>
+</ul>
+<p>A couple examples from the game starting position:</p>
+<ul>
+  <li><b>e2</b> - ~pawn~ in front of the ~white king~</li>
+  <li><b>f8</b> - ~black bishop~ next to the ~king~</li>
+</ul>
+</section>
+<section class="all">
+<h3>From/To Board Coordinates</h3>
+<p>Combining the coordinate of where the piece is located with the coordinate of where the piece is 
+  going is all you need. <i>No need to even name the piece or that is or isn't capturing a piece on the 'to' square.</i></p>
+<p>A couple examples from the game starting position:</p>
+<ul>
+  <li><b>e2 e4</b> - moves the ~pawn~ in front of the ~white king~ forward two squares.</li>
+  <li><b>g1 f3</b> - moves the ~knight~ up two and over 1.</li>
+</ul>
+</section>
+<section class="all">
+<h3>Consider substituting words for the file letters</h3>
+<p>Identifying individual letters can be difficult for the speech recognizer. 
+  If you're finding letters are getting confused, the NATO words and the FIDE (world chess federation) words are available.</p>
+<ul>
+  <li>
+    <b>NATO</b> - ~Alfa~, ~Bravo~, ~Charlie~, ~Delta~, ~Echo~, ~Foxtrot~ (~Fox~), ~Golf~, ~Hotel~
+  </li>
+  <li>
+    <b>FIDE</b> - ~Anna~, ~Bella~, ~Cesar~, ~David~, ~Eva~, ~Felix~, ~Gustav~, ~Hector~
+  </li>
+</ul>
+</section>
+<section class="all">
+<p>Here are a few examples of what you would say using words:</p>
+<ul>
+  <li><b>~knight felix 3~</b> - algebraic notation <b>Nf3</b></li>
+  <li><b>~bishop bravo 5~</b> - algebraic notation <b>Bb5</b></li>
+  <li><b>~echo 2 echo 4~</b> - moves whatever is in e2 to e4</li>
+  <li><b>~gustav 1 felix 3~</b> - moves whatever is in g1 to f3</li>
+</ul>
+</section>
+<section class="all">
+<h3>Indicating You Want to Make A Move</h3>
+<p>
+  By default, you say the keyword <b>~play~</b> before each move. For example,
+</p>
+<ul>
+  <li>
+    <b>~play~ e 4</b>
+  </li>
+  <li>
+    <b>~play bishop bravo ~</b>
+  </li>
+  <li>
+    <b>~play~ d 2 d 4</b>
+  </li>
+</ul>
+<p>
+  If you're in a quiet environment, you can relax the need for the <b>~play~</b> keyword before each move. 
+  </p>
+</section>
+<section class="all">
+<h3>Removing the play keyword requirement</h3>
+<p>
+  The <b>~Options~</b> list has an entry <b>~Play Keyword~</b>and it has 3 choices.
+</p>
+<ul>
+  <li>
+      <b>~Play keyword required~</b> - To make a move, say '~play~' followed by the algebraic notation or from/to coordinates. For example, <b>'~play bishop h4~'</b> or 
+          <b>'~play echo 2 echo 4~'</b>.
+  </li>
+  <li>
+      <b>~Piece Name required~</b> - To make a move, always say the piece name (including ~Pawn~) followed by the algebraic notation or from/to coordinates. 
+            For example, '~bishop~ h4' or '~pawn~ e4'.
+  </li>
+  <li>
+      <b>~No keyword~</b> - To make a move, just say the algebraic notation or from/to board coordinates. For example, 'h4, 'd3', or '~bishop~ h4'.
+  </li>
+</ul>
+</section>
+<section class="all">
+<h3>Castling</h3>
+If ~castle~ both sides possible, add '~short~', '~king~', '~long~' or '~queen~'
+</section>
+<section class="all">
+<h3>~Commands~</h3>
+<ul>
+   <li>
+    <b>~command takeback~</b> - will remove your last move and the engine's last move. This is very useful for when the
+            recognizer made a mistake.
+  </li>
+  <li>
+    <b>~command repeat~</b> - will say the engine's last move again
+  </li>
+  <li>
+    <b>~command replay~</b> - will replay the last several moves. (Especially useful when picking up a game continuation)
+  </li>
+  <li>
+    <b>~command reveal~</b> - for a blindfold game, this will show the actual pieces.
+  </li>
+</ul>
+</section>
+<section class="all">
+<h3>Play without looking at the screen</h3>
+<p>The '~describe~' keyword will verbally '~describe~' the board.</p>
+<ul>
+<li><b>~describe rank~ 3</b> - will readout the contents of the 3rd row across the board.</li>
+<li><b>~describe file~ h</b> - will readout that file's contents.</li>
+<li><b>~describe square~ a 2</b> -  will tell you what is in that square.</li>
+<li><b>~describe locate white bishop~</b> - will report back the location of the requested piece.</li>
+<li><b>~describe up, down, left, right~</b> - will move in the said direction and report what is in that square. Use ~describe square~ to set the 'anchor'.</li>
+<li><b>keyboard arrow keys</b> - same as ~describe up, down, ...~ but with the keyboard.</li>
+</ul>
+</section>
+<section class="all">
+<h3>Miscellaneous Preferences</h3>
+<p>Several program wide <b>Preferences</b> are available under the <b>My Account &amp; Preferences</b> menu</p>
+<ul>
+  <li>
+    <b>Board Coordinate location</b> - inside the board, outside the board or removed
+  </li>
+  <li>
+    <b>Board background colors</b> - there are choices that work better for darker environments
+  </li>
+    <li>
+    <b>Speak using the words</b> - have the moves spoken to you using the words instead of the file letters.
+    With some of the computer voices, the file letters are harder to understand.
+  </li>
+    <li>
+    <b>Language</b> - in addition to using the default 'System' language, you can force any supported language
+  </li>
+  <li>
+    <b>Speaking Voices</b> - set the voice used for your moves and the opponent's
+  </li>
+</ul>
+</section>
+</body>
+</html>

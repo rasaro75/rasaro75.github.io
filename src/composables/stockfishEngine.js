@@ -1,0 +1,87 @@
+// Stockfish in the browser, for standalone mode (connectionStore.useServer false).
+//
+// The engine (public/stockfish/, GPL-3) runs in its own Web Worker, so speech
+// recognition and the board stay responsive while it thinks. We talk to it
+// only with UCI text messages. One engine is started on first use and kept
+// for the rest of the session.
+
+const ENGINE_URL = "/stockfish/stockfish-19-lite-single.js"
+const MOVE_TIME_MS = 1000          // thinking time per move: prompt, and plenty at these levels
+const EVAL_TIME_MS = 300           // a quick full-strength look, for the score after the engine's move
+
+let worker = null
+let ready = null                   // a promise that resolves once the engine answers "readyok"
+let lineListener = null            // the one search in progress receives the engine's lines
+
+function startEngine() {
+  if (ready)
+    return ready
+  worker = new Worker(ENGINE_URL)
+  ready = new Promise((resolve, reject) => {
+    worker.onmessage = (event) => {
+      const line = (typeof event.data === "string") ? event.data : ""
+      if (line === "readyok")
+        resolve()
+      if (lineListener)
+        lineListener(line)
+    }
+    worker.onerror = (event) => {
+      ready = null
+      reject(new Error(event.message || "the engine could not start"))
+    }
+    worker.postMessage("uci")
+    worker.postMessage("isready")
+  })
+  return ready
+}
+
+// One search. Resolves to { move, score }: the move in UCI form ("e2e4",
+// "e7e8q"), or "" if the side to move has no legal move, and the score of the
+// position from the side to move's point of view, { type: "cp" | "mate", value },
+// or null if the engine gave none.
+function search(fen, skillLevel, milliseconds) {
+  return new Promise((resolve) => {
+    let score = null
+    lineListener = (line) => {
+      if (line.startsWith("info") && line.includes(" score ")) {
+        const multipv = line.match(/ multipv (\d+)/)
+        const found = line.match(/ score (cp|mate) (-?\d+)/)
+        if (found && (multipv == null || multipv[1] == "1"))
+          score = { type : found[1], value : parseInt(found[2]) }
+      }
+      if (line.startsWith("bestmove")) {
+        lineListener = null
+        const move = line.split(" ")[1] || ""
+        resolve({ move : (move === "(none)") ? "" : move, score : score })
+      }
+    }
+    worker.postMessage("ucinewgame")
+    worker.postMessage("setoption name Skill Level value " + skillLevel)
+    worker.postMessage("position fen " + fen)
+    worker.postMessage("go movetime " + milliseconds)
+  })
+}
+
+// Asks the engine for its move in the position `fen`, at `skill` 0 (weakest)
+// to 20 (strongest), the same scale as the hosted version's skill option.
+// Resolves to { move, score } as search() above.
+export async function getStockfishMove(fen, skill) {
+  await startEngine()
+  const skillLevel = Math.max(0, Math.min(20, parseInt(skill) || 0))
+  return search(fen, skillLevel, MOVE_TIME_MS)
+}
+
+// The score of a position at full strength, after a short look, from the side
+// to move's point of view ({ type, value } or null). Used to score the
+// engine's own move for Game Review.
+export async function evaluatePosition(fen) {
+  await startEngine()
+  const result = await search(fen, 20, EVAL_TIME_MS)
+  return result.score
+}
+
+// Starts the engine early (for example when Verbal Play opens), so the first
+// move doesn't wait for the download.
+export function warmUpStockfish() {
+  startEngine().catch(() => {})
+}

@@ -1,0 +1,126 @@
+# Verbal Chess (web)
+
+Verbal Chess lets you play chess by voice: say your moves, hear the
+opponent's, with or without a board in front of you. You can play Stockfish
+on your own device or real games on [Lichess](https://lichess.org), and train
+blindfold play at several levels.
+
+This is the web app (Vue 3 + Ionic, installable as a PWA).
+
+**Play the free version: https://verbalchess.github.io**. It's built from
+this repository and published automatically on every change to `main`.
+
+The iOS and Android apps and the Verbal Chess server are separate projects.
+
+## Two modes
+
+| | **Server mode** | **Standalone mode** |
+|---|---|---|
+| Used by | verbalchess.fun | anyone, offline too |
+| Account, subscription | on the Verbal Chess server | none |
+| Engine games, history, review | server | Stockfish in the browser; games kept on the device |
+| Voices | mp3 voices made on the server | the device's own voices |
+| Lichess | token kept on the server too | token kept on the device |
+| Speech recognition | Vosk, in the browser | Vosk, in the browser |
+
+Contributors work in **standalone mode**: it needs no server.
+
+A production build has one mode for good: `npm run build` is server only
+(verbalchess.fun), `npm run build:standalone` is standalone only (the free
+version at verbalchess.github.io). During development, add `?a=standalone`
+or `?a=server` to the address to switch.
+
+## Getting started
+
+You need Node.js 20.19 or later (or 22.12+).
+
+```
+npm install
+npm run get-models        # the speech models, about 250 MB, into public/
+npm run dev:standalone    # http://localhost:5173
+```
+
+Speech recognition needs the microphone, so open the app on `localhost` or
+over https (browsers only allow the microphone there).
+
+### Scripts
+
+| | |
+|---|---|
+| `npm run dev:standalone` | development server, standalone mode |
+| `npm run dev` | development server, server mode (see below) |
+| `npm run devhost` | development server reachable from a phone on your network |
+| `npm run build` | production build into `dist/` |
+| `npm run build:release` | the same, and uploads source maps to Honeybadger (for verbalchess.fun) |
+| `npm run build:standalone` | production build of the standalone version |
+| `npm run get-models` | download the Vosk speech models into `public/` |
+| `npm run check:translations` | check the translation tables |
+
+### Local settings
+
+Settings for your own machine go in `.env.development.local`, which git
+ignores:
+
+```
+# server mode: the server to send requests to (default https://www.verbalchess.fun)
+VITE_SERVER=http://your-test-server:8888
+# other host names allowed to reach the dev server, e.g. a tunnel for a phone
+VITE_ALLOWED_HOSTS=your-name.ngrok-free.dev
+```
+
+## Publishing
+
+- **verbalchess.github.io** (standalone): `.github/workflows/publish.yml`
+  builds with `npm run build:standalone` and publishes on every push to
+  `main`. Nothing to do by hand.
+- **Speech models**: `npm run get-models` downloads them from this
+  repository's `speech-models` release, or from Alpha Cephei if that's
+  missing. The *Speech models* workflow (run by hand from the Actions tab)
+  refreshes the release.
+- **verbalchess.fun** (server mode): `npm run build:release`, then upload
+  `dist/` to the server.
+
+## How it fits together
+
+- `src/App.vue` switches between the screens (`whereNext`), runs speech
+  recognition (Vosk) and speaks (mp3 or device voices).
+- `src/stores/connectionStore.js` holds settings and state, saved in
+  localStorage.
+- `src/views/` the screens: `Engines/` (play the computer, history, review),
+  `Lichess/`, `Account/`.
+- `src/composables/` the logic shared by screens. Standalone mode lives in:
+
+  | | |
+  |---|---|
+  | `localGame.js` | games against Stockfish, answering like the server's PHP |
+  | `stockfishEngine.js` | Stockfish in a Web Worker |
+  | `localLichess.js`, `lichessLogin.js` | Lichess without the server (OAuth with PKCE) |
+  | `lichessBots.js` | Robot Challenge opponents |
+  | `localTour.js` | explanation pages from `public/assets/doc_html/` |
+  | `deviceVoices.js` | the device's voices |
+  | `pieceOdds.js`, `pgnExport.js` | piece odds, game export |
+
+- Server calls go through `useGetData()` in `getData.js`. In standalone mode
+  each screen calls the matching `local...` function instead, which answers
+  with the same JSON.
+- Everything said and shown is translated (English, Spanish, French, German,
+  Italian, Portuguese) from `translationText.js`. Every word the app listens
+  for must be in it.
+
+## Contributing
+
+Contributions are by invitation for now. Please open an issue before a large
+change. Test in standalone mode, and if you change words the app listens for,
+run `npm run check:translations`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Some parts are other people's work under their
+own licenses:
+
+- `public/stockfish/`: Stockfish.js 19 (Stockfish), **GPL-3.0**. It runs as a
+  separate Web Worker; its license and source links are in
+  `public/stockfish/`.
+- `src/cm-chessboard/`: cm-chessboard by Stefan Haack, MIT.
+- The Vosk speech models (downloaded, not in the repository): Apache 2.0,
+  from [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models).
