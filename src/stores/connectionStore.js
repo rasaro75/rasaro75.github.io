@@ -143,13 +143,13 @@ export const useConnectionStore = defineStore('connectionStore', {
           this.engineOptions = JSON.parse(jsonString)
       }
       if (this.engineOptions == null) {
-        // the same defaults the server uses for a new user
+        // the server's defaults for a new user, except no play keyword (the server's is "play")
         this.engineOptions = {
           blindness : 2,
           color : 1,
           engine : 1,           // 1 Stockfish, the only engine in standalone mode
           skill : 0,
-          play_keyword : "play"
+          play_keyword : "no"          // say moves without "play" first
         }
       }
       return this.engineOptions
