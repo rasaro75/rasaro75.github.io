@@ -746,7 +746,7 @@
       const name = usePlayerVoice ? connectionStore.getPlayerMp3Name : connectionStore.getOpponentMp3Name
       const lang = usePlayerVoice ? connectionStore.getPlayerMp3Lang : connectionStore.getOpponentMp3Lang
       if (IS_APPLE_MOBILE) {
-        pauseMicrophoneForSpeech()
+        startSpeechOnApple()
         speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice, speechFinished)
       }
       else
@@ -769,13 +769,23 @@
   // speaks, the microphone is released and the audio session is 'playback'
   // (the loudspeaker); when the last phrase ends it is opened again, with the
   // usual route handling (micAudioRoute.js), and fed to the same recognizer.
+  //
+  // Chrome, Edge and Firefox on iOS show a "Microphone access allowed" notice
+  // every time the microphone opens, so there the microphone stays open and
+  // is reopened after speech only if iOS actually broke it.
   const IS_APPLE_MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
                           (navigator.platform == "MacIntel" && navigator.maxTouchPoints > 1)
+  const RELEASE_MIC_FOR_SPEECH = IS_APPLE_MOBILE && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)
   var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
   var microphoneReleased = false     // released for speech, to be reopened
 
-  function pauseMicrophoneForSpeech() {
+  function startSpeechOnApple() {
     phrasesSpeaking++
+    if (RELEASE_MIC_FOR_SPEECH)
+      pauseMicrophoneForSpeech()
+  }
+
+  function pauseMicrophoneForSpeech() {
     if (microphoneReleased || mediaStream == null)
       return
     microphoneReleased = true
@@ -793,9 +803,35 @@
       return
     // a moment's pause, in case the next phrase follows straight on
     setTimeout(() => {
-      if (phrasesSpeaking == 0 && !speechSynthesis.speaking)
-        reopenMicrophoneAfterSpeech()
+      if (phrasesSpeaking == 0 && !speechSynthesis.speaking) {
+        if (RELEASE_MIC_FOR_SPEECH)
+          reopenMicrophoneAfterSpeech()
+        else
+          repairMicrophoneAfterSpeech()
+      }
     }, 150)
+  }
+
+  // Microphone kept open through the speech: resume the audio if iOS paused
+  // it, and reopen the microphone only if its track has ended or gone mute.
+  async function repairMicrophoneAfterSpeech() {
+    try {
+      if (audioContext && audioContext.state != "running")
+        await audioContext.resume()
+      const track = mediaStream?.getAudioTracks()[0]
+      if (track == null || (track.readyState == "live" && !track.muted))
+        return
+      console.log("microphone broken by speech, reopening", track.readyState, track.muted)
+      microphoneReleased = true
+      if (micSourceNode)
+        micSourceNode.disconnect()
+      micSourceNode = null
+      mediaStream.getTracks().forEach((t) => t.stop())
+      mediaStream = null
+      await reopenMicrophoneAfterSpeech()
+    } catch (error) {
+      console.error("repair microphone after speech", error)
+    }
   }
 
   async function reopenMicrophoneAfterSpeech() {
