@@ -73,9 +73,21 @@ function defaultVoice(candidates, forOpponent) {
 
 // Says `text`. `name` is a device voice's name, or "" to choose one for
 // `lang`; `forOpponent` chooses the opponent's voice rather than the player's.
-export async function speakWithDeviceVoice(text, lang, name, forOpponent) {
-  if (!deviceVoicesAvailable())
+// onFinished (optional) is called once, when the speech ends, fails, or
+// never reports back (iOS sometimes doesn't): App.vue reopens the microphone then.
+export async function speakWithDeviceVoice(text, lang, name, forOpponent, onFinished) {
+  let finished = false
+  const finish = () => {
+    if (finished)
+      return
+    finished = true
+    if (onFinished)
+      onFinished()
+  }
+  if (!deviceVoicesAvailable()) {
+    finish()
     return
+  }
   const candidates = voicesForLanguage(await loadVoices(), lang)
   let voice = candidates.find((v) => v.name == name)
   if (voice == null)
@@ -86,5 +98,13 @@ export async function speakWithDeviceVoice(text, lang, name, forOpponent) {
   if (voice != null)
     utterance.voice = voice
   voiceAddMicrophoneSupport(utterance)     // the microphone is muted while it speaks
+  if (onFinished) {
+    for (const event of ["onend", "onerror"]) {
+      const before = utterance[event]
+      utterance[event] = (e) => { if (before) before(e); finish() }
+    }
+    // a generous limit, in case neither event comes
+    setTimeout(finish, Math.min(20000, 2500 + 150 * text.length))
+  }
   speechSynthesis.speak(utterance)
 }
