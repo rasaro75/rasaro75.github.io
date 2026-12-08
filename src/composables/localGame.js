@@ -27,6 +27,10 @@ import { Chess } from 'chess.js'
 import { useConnectionStore } from '@/stores/connectionStore'
 import { getStockfishMove, evaluatePosition } from '@/composables/stockfishEngine.js'
 import { ODDS_NONE, isValidOdds, oddsStartFen } from '@/composables/pieceOdds.js'
+import { openingBookMove } from '@/composables/openingBook.js'
+
+// the book covers the first moves only (openings.json: 6 half-moves)
+const OPENING_BOOK_HALF_MOVES = 6
 
 const INITIAL_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 const HISTORY_KEY = "engineGameHistory"
@@ -210,7 +214,11 @@ export async function localEngineMove(formData, callback) {
     // score isn't a real evaluation.)
     if (playerMoved)
       game.scores[game.scores.length - 1] = scoreString(await evaluatePosition(formData.fen), formData.fen)
-    uci = (await getStockfishMove(formData.fen, game.skill)).move
+    // the first moves from the opening book, so games don't all start alike
+    if (game.sans.length < OPENING_BOOK_HALF_MOVES)
+      uci = await openingBookMove(formData.fen, game.skill, game.odds, game.white != 1) || ""
+    if (uci == "")
+      uci = (await getStockfishMove(formData.fen, game.skill)).move
   } catch (e) {
     connectionStore.setEngineOpenGame(game)
     callback({ error : "The chess engine on this device didn't start: " + e.message })

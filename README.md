@@ -124,3 +124,6 @@ own licenses:
 - `src/cm-chessboard/`: cm-chessboard by Stefan Haack, MIT.
 - The Vosk speech models (downloaded, not in the repository): Apache 2.0,
   from [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models).
+- `public/openings.json`: the opening book, Henry Feldman's analysis of
+  Lichess rapid games ([Lichess database](https://database.lichess.org),
+  CC0), exported by `cli_export_opening_book.php` on the Verbal Chess server.
