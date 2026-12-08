@@ -25,6 +25,13 @@
           </span>
         </div>
 
+        <!-- standalone on an iPhone/iPad in Chrome, Edge or Firefox: suggest Safari, once -->
+        <ion-item v-if="showSafariTip" lines="none" aria-live="polite">
+          <ion-label class="ion-text-wrap">
+            <p>{{ safariTipText }}</p>
+          </ion-label>
+          <ion-button slot="end" size="small" @click="dismissSafariTip">{{ translateEnglishWords("OK") }}</ion-button>
+        </ion-item>
         <ion-item v-show="!audioCanBeHeard" class="enable-audio-item" aria-live="polite">
           <ion-button expand="block" size="medium" :disabled="disableAudioCanBeHeard" @click="sayWelcomeMp3(false)">
             <span class="ion-text-wrap">{{ enableSpeechButton }}</span>
@@ -183,6 +190,24 @@ const wordlistMainMenu = connectionStore.getUseServer ?
 const wordlistTrigger = ref(0)
 
 const disableAudioCanBeHeard = ref(false)
+
+// Chrome, Edge and Firefox on iOS announce "Microphone access allowed" each
+// time iOS restarts the microphone, which happens after every spoken move in
+// standalone (device voices interrupt it). Safari doesn't, so it's suggested
+// once; the tip doesn't come back after OK.
+const IOS_OTHER_BROWSER = (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+                           (navigator.platform == "MacIntel" && navigator.maxTouchPoints > 1)) &&
+                          /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)
+const SAFARI_TIP_KEY = "safariTipDismissed"
+function safariTipDismissed() {
+  try { return localStorage.getItem(SAFARI_TIP_KEY) == "yes" } catch (e) { return false }
+}
+const showSafariTip = ref(!connectionStore.getUseServer && IOS_OTHER_BROWSER && !safariTipDismissed())
+const safariTipText = translatePhrase("For the best experience on iPhone and iPad, open verbalchess.github.io in Safari and add it to your Home Screen.")
+function dismissSafariTip() {
+  try { localStorage.setItem(SAFARI_TIP_KEY, "yes") } catch (e) {}
+  showSafariTip.value = false
+}
 
 const playLichessString = ref(translateEnglishWords("Play on line - Lichess"))
 const playEnginesString = ref(translateEnglishWords("Play Engines & Friends"))
