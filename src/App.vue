@@ -16,7 +16,7 @@
 
   <div v-if="showState == SHOW_MAIN" :key="showTrigger">
     <MainMenuView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
-                  @where-next="whereNext" @attempt-audio-resume="attemptAudioResume"
+                  @where-next="whereNext" @attempt-audio-resume="attemptAudioResume" @string-to-speak="stringToSpeak"
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
                   :welcomeMessage="mainScreenMessage"
                   >
@@ -736,7 +736,7 @@
   }
 
   function stringToSpeak(usePlayerVoice,whatToSay) {
-    console.log("********** STRING",usePlayerVoice,whatToSay,audioContext.state)
+    console.log("********** STRING",usePlayerVoice,whatToSay,audioContext?.state)
 
     // Standalone: the device's own voices, since the server's clips aren't
     // available. A device voice chosen in Select Voices is used; otherwise

@@ -114,7 +114,6 @@ import { useWindowSizeStore } from '@/stores/windowSizeStore';
 import { usePwaStore } from '@/stores/pwaStore';
 
 import { translateEnglishWords, translatePhrase } from '@/composables/translation';
-import { speakWithDeviceVoice, DEVICE_VENDOR } from '@/composables/deviceVoices.js'
 import { doStartupCheck } from '@/composables/startupCheck.js'
 import TopLine from '@/components/TopLine.vue'
 import { voiceAddMicrophoneSupport } from '@/composables/voicesSupport.js'
@@ -126,7 +125,7 @@ import { buildStyleToolbar, buildStyleTopline,buildStyleMiddle,availableWidthHei
 
 import ExplainTour from '@/components/ExplainTour.vue'
 
-const emit = defineEmits(['where-next','word-list','mic-is-muted','attempt-audio-resume'])
+const emit = defineEmits(['where-next','word-list','mic-is-muted','attempt-audio-resume','string-to-speak'])
 
 const props = defineProps({
       wordsSaid : {
@@ -316,13 +315,18 @@ var playerVoiceNumber = -1
       }
     }
 
-    // Standalone: speaking a welcome with a device voice, in this tap, is
-    // what lets the browser (iOS especially) speak from then on.
+    // Standalone: browsers (iOS and Chrome especially) only let a page speak
+    // after the user taps something, and an attempt without a tap fails
+    // silently. So the button stays until it's tapped; the tap speaks at once
+    // (an empty phrase, which unlocks speech for the session) and then the
+    // welcome, through App.vue like all other speech.
     if (!connectionStore.getUseServer) {
+      if (firstTry)
+        return                         // wait for the tap
+      if ('speechSynthesis' in window)
+        speechSynthesis.speak(new SpeechSynthesisUtterance(""))
       emit('attempt-audio-resume')
-      const vendor = connectionStore.getPlayerMp3Vendor
-      speakWithDeviceVoice(translatePhrase("Welcome to Verbal Chess"), connectionStore.getPlayerMp3Lang,
-                           (vendor == DEVICE_VENDOR) ? connectionStore.getPlayerMp3Name : "", false)
+      emit('string-to-speak', true, translatePhrase("Welcome to Verbal Chess"))
       connectionStore.setAudioCanBeHeard(true)
       audioCanBeHeard.value = true
       disableAudioCanBeHeard.value = false
