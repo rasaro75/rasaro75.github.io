@@ -16,7 +16,7 @@
 
   <div v-if="showState == SHOW_MAIN" :key="showTrigger">
     <MainMenuView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
-                  @where-next="whereNext" @attempt-audio-resume="attemptAudioResume"
+                  @where-next="whereNext" @attempt-audio-resume="attemptAudioResume" @string-to-speak="stringToSpeak"
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
                   :welcomeMessage="mainScreenMessage"
                   >
@@ -352,7 +352,7 @@
   import RecognizerDemoView from '@/views/Account/RecognizerDemoView.vue';
 
   import { verifyMp3NameLanguage } from '@/composables/mp3Support.js'
-  import { openMicrophone } from '@/composables/micAudioRoute.js'
+  import { openMicrophone, setAudioSessionType } from '@/composables/micAudioRoute.js'
   import CancelSubscriptionView from '@/views/Account/CancelSubscriptionView.vue';
   import DeleteAccountView from '@/views/Account/DeleteAccountView.vue';
   import StripeAccountView from '@/views/Urlactions/StripeAccountView.vue';
@@ -512,6 +512,8 @@
     return audioContext?.sampleRate || 48000
   }
   var mediaStream = null
+  var recognizerNode = null          // Vosk's AudioWorkletNode, kept across microphone reopenings
+  var micSourceNode = null           // the microphone's node feeding recognizerNode
   var channel = null
   var audioContext = null
   var microphoneIsMuted = false
@@ -734,7 +736,7 @@
   }
 
   function stringToSpeak(usePlayerVoice,whatToSay) {
-    console.log("********** STRING",usePlayerVoice,whatToSay,audioContext.state)
+    console.log("********** STRING",usePlayerVoice,whatToSay,audioContext?.state)
 
     // Standalone: the device's own voices, since the server's clips aren't
     // available. A device voice chosen in Select Voices is used; otherwise
@@ -743,7 +745,12 @@
       const vendor = usePlayerVoice ? connectionStore.getPlayerMp3Vendor : connectionStore.getOpponentMp3Vendor
       const name = usePlayerVoice ? connectionStore.getPlayerMp3Name : connectionStore.getOpponentMp3Name
       const lang = usePlayerVoice ? connectionStore.getPlayerMp3Lang : connectionStore.getOpponentMp3Lang
-      speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice)
+      if (IS_APPLE_MOBILE) {
+        pauseMicrophoneForSpeech()
+        speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice, speechFinished)
+      }
+      else
+        speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice)
       return
     }
 
@@ -753,6 +760,61 @@
 
     getMp3(usePlayerVoice,whatToSay)
    
+  }
+
+  // iPhone and iPad: device voices and the microphone don't mix.
+  // Safari's speechSynthesis interrupts an open microphone stream, and with the
+  // microphone open its speech can go silent or to the earpiece
+  // (https://bugs.webkit.org/show_bug.cgi?id=218815). So while a device voice
+  // speaks, the microphone is released and the audio session is 'playback'
+  // (the loudspeaker); when the last phrase ends it is opened again, with the
+  // usual route handling (micAudioRoute.js), and fed to the same recognizer.
+  const IS_APPLE_MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+                          (navigator.platform == "MacIntel" && navigator.maxTouchPoints > 1)
+  var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
+  var microphoneReleased = false     // released for speech, to be reopened
+
+  function pauseMicrophoneForSpeech() {
+    phrasesSpeaking++
+    if (microphoneReleased || mediaStream == null)
+      return
+    microphoneReleased = true
+    if (micSourceNode)
+      micSourceNode.disconnect()
+    micSourceNode = null
+    mediaStream.getTracks().forEach((track) => track.stop())
+    mediaStream = null
+    setAudioSessionType('playback')
+  }
+
+  function speechFinished() {
+    phrasesSpeaking = Math.max(0, phrasesSpeaking - 1)
+    if (phrasesSpeaking > 0)
+      return
+    // a moment's pause, in case the next phrase follows straight on
+    setTimeout(() => {
+      if (phrasesSpeaking == 0 && !speechSynthesis.speaking)
+        reopenMicrophoneAfterSpeech()
+    }, 150)
+  }
+
+  async function reopenMicrophoneAfterSpeech() {
+    if (!microphoneReleased)
+      return
+    microphoneReleased = false
+    try {
+      mediaStream = await openMicrophone()
+      await audioContext?.resume()
+      if (audioContext && recognizerNode) {
+        micSourceNode = audioContext.createMediaStreamSource(mediaStream)
+        micSourceNode.connect(recognizerNode)
+      }
+      else
+        await restartVosk()          // no recognizer to reconnect to yet
+    } catch (error) {
+      console.error("reopen microphone after speech", error)
+      microphoneReleased = true      // try again after the next phrase
+    }
   }
 
   // **** END Computer Speaking Routines
@@ -777,11 +839,13 @@
       console.log("after postmessage")
 
       recognizerProcessor.connect(audioContext.destination);
+      recognizerNode = recognizerProcessor
 
       console.log("after connect")
 
       const source = audioContext.createMediaStreamSource(mediaStream);
       source.connect(recognizerProcessor);
+      micSourceNode = source
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate);
 
@@ -1020,8 +1084,14 @@
       recognizerProcessor.connect(audioContext.destination)
       console.log("after connect")
 
+      if (micSourceNode)
+        micSourceNode.disconnect()
+      if (recognizerNode)
+        recognizerNode.disconnect()
+      recognizerNode = recognizerProcessor
       const source = audioContext.createMediaStreamSource(mediaStream)
       source.connect(recognizerProcessor)
+      micSourceNode = source
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate)
 

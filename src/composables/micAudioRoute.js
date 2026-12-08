@@ -25,7 +25,7 @@ export const MIC_CONSTRAINTS = {
   }
 }
 
-function setAudioSessionType(type) {
+export function setAudioSessionType(type) {
   if (!('audioSession' in navigator))
     return
   try {
