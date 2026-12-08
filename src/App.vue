@@ -720,7 +720,7 @@
   function stringToSpeakFromSelectVoice(whatToSay,lang,name,vendor) {
 
     if (vendor == DEVICE_VENDOR) {       // one of this device's own voices
-      speakWithDeviceVoice(whatToSay,lang,name,false)
+      speakDeviceVoice(whatToSay, lang, name, false)
       return
     }
 
@@ -745,12 +745,7 @@
       const vendor = usePlayerVoice ? connectionStore.getPlayerMp3Vendor : connectionStore.getOpponentMp3Vendor
       const name = usePlayerVoice ? connectionStore.getPlayerMp3Name : connectionStore.getOpponentMp3Name
       const lang = usePlayerVoice ? connectionStore.getPlayerMp3Lang : connectionStore.getOpponentMp3Lang
-      if (IS_APPLE_MOBILE) {
-        startSpeechOnApple()
-        speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice, speechFinished)
-      }
-      else
-        speakWithDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice)
+      speakDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice)
       return
     }
 
@@ -851,6 +846,18 @@
       console.error("reopen microphone after speech", error)
       microphoneReleased = true      // try again after the next phrase
     }
+  }
+
+  // Every phrase in a device voice goes through here (moves, the welcome, the
+  // Select Voices sample), so on iPhone and iPad the microphone is always
+  // released for it and reopened afterwards.
+  function speakDeviceVoice(text, lang, name, forOpponent) {
+    if (IS_APPLE_MOBILE) {
+      startSpeechOnApple()
+      speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished)
+    }
+    else
+      speakWithDeviceVoice(text, lang, name, forOpponent)
   }
 
   // **** END Computer Speaking Routines
