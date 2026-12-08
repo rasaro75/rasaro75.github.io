@@ -3,10 +3,12 @@
 //
 // A device voice is stored like a server voice (connectionStore player/opponent
 // Mp3 name, lang, vendor), with vendor "device" and the voice's name. When none
-// has been chosen, the player gets the language's first female voice and the
-// opponent its first male voice, as the hosted defaults (Wavenet-C and -D).
-// Device voices don't say which they are, so deviceVoiceGenders.js tells by
-// name; without a match it's the first voice and a different second one.
+// has been chosen, the player and opponent get the language's preferred voices
+// (PREFERRED_VOICES) if the device has them; otherwise the first female voice
+// for the player and the first male voice for the opponent, as the hosted
+// defaults (Wavenet-C and -D), never one of Apple's novelty voices. Device
+// voices don't say which they are, so deviceVoiceGenders.js tells by name;
+// without a match it's the first voice and a different second one.
 
 import { voiceAddMicrophoneSupport } from '@/composables/voicesSupport.js'
 import { guessVoiceGender } from '@/composables/deviceVoiceGenders.js'
@@ -59,10 +61,50 @@ export async function getDeviceVoices(languageInUse) {
   })
 }
 
-// The voice to use when none was chosen: the first female voice for the
-// player, the first male for the opponent; failing that, the first voice for
-// the player and a different one, if there is one, for the opponent.
-function defaultVoice(candidates, forOpponent) {
+// Good default voices, by language: Apple's names (iPhone, iPad, Mac). An
+// "Enhanced" or "Premium" download of the same voice is used if installed.
+// Add a language as { player : [...], opponent : [...] }, best first.
+const PREFERRED_VOICES = {
+  en : { player : ["Samantha"], opponent : ["Daniel"] },
+}
+
+// Apple's novelty and robotic voices: listed in Select Voices, never a default.
+const NOVELTY_VOICES = new Set(["albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos",
+  "good news", "jester", "organ", "superstar", "trinoids", "whisper", "wobble", "zarvox",
+  "junior", "ralph", "fred", "kathy"])
+
+function baseName(voice) {
+  return voice.name.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase()
+}
+
+// The best installed version of a named voice: Premium, then Enhanced, then plain.
+function findNamedVoice(candidates, name) {
+  const matches = candidates.filter((v) => baseName(v) == name.toLowerCase())
+  return matches.find((v) => /premium/i.test(v.name)) ||
+         matches.find((v) => /enhanced/i.test(v.name)) || matches[0]
+}
+
+function preferredVoice(candidates, forOpponent) {
+  const lang = (candidates[0]?.lang || "").split(/[-_]/)[0]
+  const names = PREFERRED_VOICES[lang]?.[forOpponent ? "opponent" : "player"] || []
+  for (const name of names) {
+    const voice = findNamedVoice(candidates, name)
+    if (voice)
+      return voice
+  }
+  return null
+}
+
+// The voice to use when none was chosen: the language's preferred voice; else
+// the first female voice for the player, the first male for the opponent;
+// failing that, the first voice for the player and a different one, if there
+// is one, for the opponent.
+function defaultVoice(allCandidates, forOpponent) {
+  const preferred = preferredVoice(allCandidates, forOpponent)
+  if (preferred)
+    return preferred
+  const ordinary = allCandidates.filter((v) => !NOVELTY_VOICES.has(baseName(v)))
+  const candidates = (ordinary.length > 0) ? ordinary : allCandidates
   const female = candidates.find((v) => guessVoiceGender(v.name) == "f")
   const male = candidates.find((v) => guessVoiceGender(v.name) == "m")
   if (!forOpponent)
