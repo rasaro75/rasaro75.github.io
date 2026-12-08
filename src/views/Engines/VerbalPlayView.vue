@@ -312,8 +312,8 @@ const props = defineProps({
   const playKeywordChoiceStrings =["Play Keyword Required","Piece Name Required - Including Pawn","No Play Keyword Required"]
   const playKeywordChoiceWords = ["play", "piece", "no"]
   const playKeywordChoiceValues = ["play", "piece", "no"]
-  var playKeywordCurrentValue = "play"
-  var playKeywordCurrentValueString = playKeywordChoiceStrings[0]
+  var playKeywordCurrentValue = "no"
+  var playKeywordCurrentValueString = playKeywordChoiceStrings[2]
 
   // standalone only: the engine gives a piece (composables/pieceOdds.js)
   var oddsCurrentValue = ODDS_NONE
