@@ -37,6 +37,23 @@ const hbOptions = {
 // while it reads this file, so they're loaded here.
 export default defineConfig(({ mode }) => {
 const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+
+// The standalone build installs as its own app: "Verbal Free", with the same
+// artwork on a green tile, so it's told apart from the server version.
+const STANDALONE = (env.VITE_STANDALONE == "yes")
+const APP = STANDALONE ? {
+  name : "Verbal Chess (Standalone)", short_name : "Verbal Free",
+  description : "Play chess entirely by voice. Free, and works offline.",
+  icon192 : "/verbal_free_192.png", icon512 : "/verbal_free_512.png", appleIcon : "/verbal_free_180.png",
+  appleTitle : "Verbal Free"
+} : {
+  name : "Verbal Chess", short_name : "Verbal",
+  description : "Play chess entirely by voice",
+  icon192 : "/verbal_chess_two_kings_black_web_192.png", icon512 : "/verbal_chess_two_kings_black_web_512.png",
+  appleIcon : "/verbal_chess_two_kings_black_web_192.png",
+  appleTitle : "Verbal Chess"
+}
+
 return {
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(version)
@@ -87,21 +104,31 @@ return {
   },
   plugins: [
     vue(),
+    // the iPhone home screen takes its icon and name from index.html
+    {
+      name : "app-identity",
+      transformIndexHtml : (html) => html
+        .replace('<link rel="apple-touch-icon" href="/verbal_chess_two_kings_black_web_192.png" />',
+                 `<link rel="apple-touch-icon" href="${APP.appleIcon}" />`)
+        .replace('<title>Verbal Chess</title>', `<title>${APP.name}</title>`)
+        .replace('<meta name="apple-mobile-web-app-title" content="Verbal Chess" />',
+                 `<meta name="apple-mobile-web-app-title" content="${APP.appleTitle}" />`)
+    },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
       manifest: {
-        name: 'Verbal Chess',
-        short_name: 'Verbal',
-        description: 'Play chess entirely by voice',
+        name: APP.name,
+        short_name: APP.short_name,
+        description: APP.description,
         theme_color: '#1a1a1a',
         background_color: '#1a1a1a',
         display: 'standalone',
         start_url: '/index.html',
         scope: "/index.html",
         icons: [
-          { src: '/verbal_chess_two_kings_black_web_192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/verbal_chess_two_kings_black_web_512.png', sizes: '512x512', type: 'image/png' }
+          { src: APP.icon192, sizes: '192x192', type: 'image/png' },
+          { src: APP.icon512, sizes: '512x512', type: 'image/png' }
         ]
       },
       workbox: {
