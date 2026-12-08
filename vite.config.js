@@ -152,6 +152,12 @@ return {
         // model a new name too).
         runtimeCaching: [
           {
+            // the opening book (standalone): from the cache, refreshed in the background
+            urlPattern: ({ url }) => url.pathname == '/openings.json',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'opening-book', expiration: { maxEntries: 1 } }
+          },
+          {
             urlPattern: ({ url }) => /\/(vosk-model-[^/]+\.zip|model\.tar\.gz)$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
