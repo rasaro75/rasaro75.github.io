@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verbal Chess speech test</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #1a1a1a; color: #eee; }
+  button { display: block; width: 100%; font-size: 18px; padding: 14px; margin: 10px 0; border-radius: 8px; border: 0; background: #2e7d32; color: #fff; }
+  button.mic { background: #8d4f00; }
+  pre { white-space: pre-wrap; background: #000; padding: 10px; border-radius: 8px; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Speech test</h1>
+<p>Tap each button in order and listen. Then send Henry (or Claude) the log at the bottom, or say which ones you heard.</p>
+
+<button onclick="listVoices()">1. List the voices</button>
+<button onclick="speak('Test two. Language only.', false)">2. Speak, no voice chosen</button>
+<button onclick="speak('Test three. First English voice.', true)">3. Speak with the first English voice</button>
+<button class="mic" onclick="openMic()">4. Open the microphone</button>
+<button onclick="speak('Test five. Microphone open, language only.', false)">5. Speak (microphone open), no voice chosen</button>
+<button onclick="speak('Test six. Microphone open, first English voice.', true)">6. Speak (microphone open) with the first English voice</button>
+<button class="mic" onclick="openMicNoEcho()">7. Reopen the microphone without echo cancellation</button>
+<button onclick="speak('Test eight. Microphone open without echo cancellation.', false)">8. Speak (microphone without echo cancellation)</button>
+<button class="mic" onclick="closeMic()">9. Close the microphone</button>
+<button onclick="copyLog()">Copy the log</button>
+
+<pre id="log"></pre>
+
+<script>
+const logEl = document.getElementById("log")
+function log(text) { logEl.textContent += text + "\n"; console.log(text) }
+log("Browser: " + navigator.userAgent)
+log("speechSynthesis: " + ("speechSynthesis" in window))
+
+let stream = null
+
+function voicesNow() { return ("speechSynthesis" in window) ? speechSynthesis.getVoices() : [] }
+if ("speechSynthesis" in window)
+  speechSynthesis.addEventListener("voiceschanged", () => log("voiceschanged: " + voicesNow().length + " voices"))
+
+function englishVoice() {
+  const voices = voicesNow()
+  return voices.find((v) => v.lang.replace("_", "-") == "en-US") || voices.find((v) => v.lang.startsWith("en"))
+}
+
+function listVoices() {
+  const voices = voicesNow()
+  log("1. " + voices.length + " voices")
+  voices.filter((v) => v.lang.startsWith("en")).slice(0, 15)
+        .forEach((v) => log("   " + v.name + " | " + v.lang + (v.localService ? " | local" : " | network") + (v.default ? " | default" : "")))
+}
+
+function speak(text, withVoice) {
+  if (!("speechSynthesis" in window)) { log("no speechSynthesis"); return }
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = "en-US"
+  if (withVoice) {
+    const v = englishVoice()
+    if (v) u.voice = v
+    log("voice: " + (v ? v.name + " (" + v.lang + ")" : "none found"))
+  }
+  const t0 = Date.now()
+  u.onstart = () => log("  started after " + (Date.now() - t0) + " ms")
+  u.onend = () => log("  ended after " + (Date.now() - t0) + " ms")
+  u.onerror = (e) => log("  ERROR: " + e.error)
+  log((text.split(".")[0]) + ": speak()  speaking=" + speechSynthesis.speaking + " pending=" + speechSynthesis.pending + " paused=" + speechSynthesis.paused)
+  speechSynthesis.cancel()
+  speechSynthesis.speak(u)
+  setTimeout(() => log("  after 3 s: speaking=" + speechSynthesis.speaking), 3000)
+}
+
+async function openMic() {
+  closeMic()
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true } })
+    log("4. microphone open (echo cancellation on): " + stream.getAudioTracks()[0].label)
+  } catch (e) { log("4. microphone failed: " + e.name + " " + e.message) }
+}
+
+async function openMicNoEcho() {
+  closeMic()
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: false } })
+    log("7. microphone open (echo cancellation off)")
+  } catch (e) { log("7. microphone failed: " + e.name + " " + e.message) }
+}
+
+function closeMic() {
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; log("microphone closed") }
+}
+
+function copyLog() {
+  navigator.clipboard.writeText(logEl.textContent).then(() => log("(log copied)"), () => log("(copy failed: select the text and copy it)"))
+}
+</script>
+</body>
+</html>
