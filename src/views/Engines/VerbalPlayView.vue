@@ -319,7 +319,7 @@ const props = defineProps({
   var oddsCurrentValue = ODDS_NONE
   var oddsCurrentValueString = ODDS_LABELS[0]
 
-  const skillChoiceStrings = ["Skill 0 - Komo (150), SFish (1350), Maia (600)",
+  const serverSkillChoiceStrings = ["Skill 0 - Komo (150), SFish (1350), Maia (600)",
                               "Skill 1 - Komo (300), SFish (1430), Maia (700)",
                               "Skill 2 - Komo (450), SFish (1510), Maia (800)",
                               "Skill 3 - Komo (600), SFish (1590), Maia (900)",
@@ -340,6 +340,12 @@ const props = defineProps({
                               "Skill 18 - Komo (2850), SFish (2790), Maia (2400)",
                               "Skill 19 - Komo (3000), SFish (2870), Maia (2500)",
                               "Skill 20 - Maximum, Maia (2600)"]
+  // standalone has only Stockfish: its rating at each level (the server list's SFish column)
+  const STOCKFISH_RATINGS = [1350,1430,1510,1590,1670,1750,1830,1910,1990,2070,
+                             2150,2230,2310,2390,2470,2550,2630,2710,2790,2870]
+  const standaloneSkillChoiceStrings = STOCKFISH_RATINGS.map((rating, skill) => "Skill " + skill + " - Stockfish (" + rating + ")")
+                                         .concat(["Skill 20 - Stockfish (Maximum)"])
+  const skillChoiceStrings = useServer ? serverSkillChoiceStrings : standaloneSkillChoiceStrings
   const skillChoiceWords = ["skill zero","skill one","skill two","skill three","skill four","skill five","skill six","skill seven",
                               "skill eight","skill nine","skill ten","skill eleven","skill twelve","skill thirteen","skill fourteen",
                               "skill fifteen","skill sixteen","skill seventeen","skill eighteen","skill nineteen","skill twenty maximum"]
@@ -1267,7 +1273,9 @@ function calculateLandscapeWidthHeights(availableSpace) {
     colorCurrentValueString = translatePhrase(colorChoiceStrings[colorIndex])
     playKeywordCurrentValueString = translatePhrase(playKeywordChoiceStrings[playKeywordIndex])
     engineCurrentValueString = translatePhrase(engineChoiceStrings[engineIndex])
-    skillCurrentValueString = translatePhrase(skillChoiceStrings[skillIndex])
+    // the server's labels are translated phrases; standalone's, word by word
+    skillCurrentValueString = useServer ? translatePhrase(skillChoiceStrings[skillIndex])
+                                        : translateEnglishWords(skillChoiceStrings[skillIndex])
     const oddsIndex = getArrayIndexFromValueMatch(ODDS_VALUES,oddsCurrentValue)
     oddsCurrentValueString = translateEnglishWords(ODDS_LABELS[oddsIndex])
     

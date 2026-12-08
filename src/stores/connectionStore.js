@@ -73,9 +73,10 @@ export const useConnectionStore = defineStore('connectionStore', {
     // false: standalone, which works on the device alone (engine, games, voices).
     // A production build has one mode for good: npm run build is server only
     // (verbalchess.fun), npm run build:standalone is standalone only
-    // (verbalchess.github.io and anywhere else). Only in development can
-    // ?a=server and ?a=standalone switch it (App.vue); that choice is saved
-    // as "yes"/"no".
+    // (verbalchess.github.io and anywhere else). In development, npm run dev
+    // starts in server mode and npm run dev:standalone in standalone; there
+    // ?a=server and ?a=standalone switch it until the page is reloaded without
+    // them (App.vue).
     useServer : null,
 
     // start on the landing page
@@ -201,16 +202,10 @@ export const useConnectionStore = defineStore('connectionStore', {
       return this.runRequestFromLandingPage
     },
     getUseServer() {
-      if (this.useServer == null && import.meta.env.PROD)
+      // a build, and each start of the dev server (npm run dev / dev:standalone),
+      // decides the mode; in development ?a= then switches it for the session
+      if (this.useServer == null)
         this.useServer = (import.meta.env.VITE_STANDALONE != "yes")
-      if (this.useServer == null) {
-        const saved = localStorage.getItem("useServer")
-        if (saved == "yes" || saved == "no")
-          this.useServer = (saved == "yes")
-        else
-          // nothing chosen yet: the build decides (VITE_STANDALONE=yes for a standalone build)
-          this.useServer = (import.meta.env.VITE_STANDALONE != "yes")
-      }
       return this.useServer
     },
     getStartOnLandingPage() {
@@ -506,7 +501,6 @@ export const useConnectionStore = defineStore('connectionStore', {
       if (import.meta.env.PROD)        // a production build's mode is fixed
         return
       this.useServer = useServer
-      localStorage.setItem("useServer", useServer ? "yes" : "no")
       // each mode has its own voices: read them again for this mode
       this.playerMp3Name = this.playerMp3Lang = this.playerMp3Vendor = null
       this.opponentMp3Name = this.opponentMp3Lang = this.opponentMp3Vendor = null

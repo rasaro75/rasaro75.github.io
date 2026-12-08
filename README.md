@@ -27,8 +27,9 @@ Contributors work in **standalone mode**: it needs no server.
 
 A production build has one mode for good: `npm run build` is server only
 (verbalchess.fun), `npm run build:standalone` is standalone only (the free
-version at verbalchess.github.io). During development, add `?a=standalone`
-or `?a=server` to the address to switch.
+version at verbalchess.github.io). During development, `npm run dev` starts in
+server mode and `npm run dev:standalone` in standalone; add `?a=standalone` or
+`?a=server` to the address to switch.
 
 ## Getting started
 
