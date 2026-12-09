@@ -657,7 +657,7 @@
   function processMp3JsonResponse (json) {
     //console.log(" mp3 callback",json)
 
-    if (json.hasOwnProperty('error')) {
+    if (json.hasOwnProperty('error') || typeof json['locations'] != "string") {
       console.log("*********************** MP3 ERROR ***************",json)
       return;
     }
@@ -1413,8 +1413,13 @@
   function processWelcomeMp3JsonResponse(json) {
     //console.log(" mp3 callback in main",json)
 
-    if (json == "")
+    // The server answers {error: ...} when it can't make the clip (e.g. a
+    // saved voice it no longer offers); there's nothing to prepare then.
+    if (json == "" || typeof json['locations'] != "string") {
+      if (json && json.error)
+        console.log("Welcome MP3 not available:", json.error)
       return
+    }
 
     const urlBase = "https://www.verbalchess.fun/"
     const directory = json['dir']
