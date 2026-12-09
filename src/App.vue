@@ -36,6 +36,14 @@
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
     </VerbalPlayView>
   </div>
+   <div v-if="showState == SHOW_REPERTOIRE" :key="showTrigger">
+    <RepertoireTrainView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </RepertoireTrainView>
+  </div>
    <div v-if="showState == SHOW_FRIEND_PLAY" :key="showTrigger">
     <FriendPlayView  
                   @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
@@ -317,6 +325,7 @@
   import EngineMenuView from '@/views/Engines/EngineMenuView.vue';
   import VerbalPlayView from '@/views/Engines/VerbalPlayView.vue';
   import FriendPlayView from '@/views/Engines/FriendPlayView.vue';
+  import RepertoireTrainView from '@/views/Repertoire/RepertoireTrainView.vue';
   import GameHistoryView from '@/views/Engines/GameHistoryView.vue';
   import GameReviewView from '@/views/Engines/GameReviewView.vue';
   import AccountMenuView from '@/views/Account/AccountMenuView.vue';
@@ -413,6 +422,7 @@
   const SHOW_FRIEND_PLAY = 3
   const SHOW_GAME_HISTORY = 4
   const SHOW_GAME_REVIEW = 5
+  const SHOW_REPERTOIRE = 6
 
   const SHOW_ACCOUNT_MENU = 10
   const SHOW_SELECT_VOICES = 11
@@ -1313,6 +1323,9 @@
         break
       case "/verbalplay" :
         showState.value = SHOW_VERBAL_PLAY
+        break
+      case "/repertoire" :
+        showState.value = SHOW_REPERTOIRE
         break
       case "/friendplay" :
         showState.value = SHOW_FRIEND_PLAY

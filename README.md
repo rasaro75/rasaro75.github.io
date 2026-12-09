@@ -1,3 +1,25 @@
+# Verbal Chess + Opening Trainer
+
+This copy of Verbal Chess adds **Train Openings**: the app plays the opponent's
+moves of each line of an opening repertoire and you say yours, by voice, as in
+a Lichess interactive lesson. It runs at https://rasaro75.github.io.
+
+- Main menu → *Train Openings* (or say "command openings").
+- Choose **white**, **black**, **both** or **mistakes**; lines come in random
+  order (failed and new lines first) or **in order**.
+- While training: say your move as in Verbal Chess; **repeat**, **moves**,
+  **hint**, **answer**, **restart**, **skip**, **score**, **board**, **stop**,
+  **describe** …, **mute** / **listen**.
+- *Load PGN* reads your repertoire files (every main line and variation
+  becomes a line to train). The repertoire and the progress are kept on the
+  device only; nothing is uploaded.
+- This copy is kept out of search engines.
+
+The speech recognizer (`public/vosk-local.js`) and the speech models are served
+from this site, so it does not depend on any other server.
+
+---
+
 # Verbal Chess (web)
 
 Verbal Chess lets you play chess by voice: say your moves, hear the

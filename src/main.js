@@ -86,7 +86,9 @@ const honeybadgerConfig = {
     }
 }
 
-if (import.meta.env.MODE === 'production') {
+// error reports go to the original project's account only from its own sites
+const IS_ORIGINAL_SITE = /(^|\.)verbalchess\.(fun|github\.io)$/.test(location.hostname)
+if (import.meta.env.MODE === 'production' && IS_ORIGINAL_SITE) {
   console.log("**** this is production with HoneyBadger Error Trapping")
   app.use(HoneybadgerVue, honeybadgerConfig)
 }

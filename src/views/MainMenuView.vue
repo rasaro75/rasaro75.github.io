@@ -52,6 +52,11 @@
             {{ playEnginesString }}
           </ion-label>
         </ion-item>
+        <ion-item>
+          <ion-label @click="onClick('/repertoire')">
+            {{ trainOpeningsString }}
+          </ion-label>
+        </ion-item>
         <ion-item v-if="connectionStore.getUseServer">
         <ion-label @click="onClick('/subscribe')">
           <span v-show="isSubscriberDisabledFlag">{{ subscribeText }}!</span>
@@ -185,8 +190,8 @@ const audioCanBeHeard = ref(connectionStore.audioCanBeHeard)
 const enableSpeechButton = ref(translatePhrase("For this device, you must click this button to allow program to speak"))
 
 const wordlistMainMenu = connectionStore.getUseServer ?
-  "command scroll up down sign log in register my account subscribe subscriber explain play lee chess on line engine engines ignore mute listen show landing return done install" :
-  "command scroll up down my account preferences explain play lee chess on line engine engines ignore mute listen show landing return done install"   // standalone: no accounts or subscriptions
+  "command scroll up down sign log in register my account subscribe subscriber explain play lee chess on line engine engines ignore mute listen show landing return done install openings opening repertoire" :
+  "command scroll up down my account preferences explain play lee chess on line engine engines ignore mute listen show landing return done install openings opening repertoire"   // standalone: no accounts or subscriptions
 const wordlistTrigger = ref(0)
 
 const disableAudioCanBeHeard = ref(false)
@@ -211,6 +216,7 @@ function dismissSafariTip() {
 
 const playLichessString = ref(translateEnglishWords("Play on line - Lichess"))
 const playEnginesString = ref(translateEnglishWords("Play Engines & Friends"))
+const trainOpeningsString = ref("Train Openings")
 const showLandingPageString = ref(translateEnglishWords("Show Landing Page"))
 
 const part1ofInfoLine = ref(translatePhrase("Say"))
@@ -621,6 +627,9 @@ function mainMenuProcessWord(returnArray) {
       //console.log("ENGINE MENU")
       emit("where-next","/enginemenu")
       break
+    case "openings" :
+      emit("where-next","/repertoire")
+      break
     case "lichess" :
       //console.log("LICHESS MENU")
       emit("where-next","/lichessmenu")
@@ -726,6 +735,9 @@ function parseCommands(words,currentWordIndex) {
       }
       if (currentWord == "engine" || currentWord == "engines") {
           return ["engines",""]
+      }
+      if (currentWord == "openings" || currentWord == "opening" || currentWord == "repertoire") {
+          return ["openings",""]
       }
       if (currentWord == "puzzle" || currentWord == "puzzles") {
           return ["puzzles",""]

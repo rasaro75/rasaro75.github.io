@@ -42,10 +42,10 @@ const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
 // artwork on a green tile, so it's told apart from the server version.
 const STANDALONE = (env.VITE_STANDALONE == "yes")
 const APP = STANDALONE ? {
-  name : "Verbal Chess (Standalone)", short_name : "Verbal Free",
-  description : "Play chess entirely by voice. Free, and works offline.",
+  name : "Verbal Chess + Opening Trainer", short_name : "Verbal Openings",
+  description : "Play chess and train your opening repertoire entirely by voice. Works offline.",
   icon192 : "/verbal_free_192.png", icon512 : "/verbal_free_512.png", appleIcon : "/verbal_free_180.png",
-  appleTitle : "Verbal Free"
+  appleTitle : "Verbal Openings"
 } : {
   name : "Verbal Chess", short_name : "Verbal",
   description : "Play chess entirely by voice",
@@ -57,7 +57,7 @@ const APP = STANDALONE ? {
 // Search engines and link previews (free version only). Google's
 // verification code, if one is set, comes from the GOOGLE_SITE_VERIFICATION
 // Actions variable (see .github/workflows/publish.yml).
-const SITE_URL = "https://verbalchess.github.io/"
+const SITE_URL = "https://rasaro75.github.io/"
 const SEO_TITLE = "Verbal Chess (free): play chess by voice"
 const SEO_DESCRIPTION = "Play chess entirely by voice, free. Say your moves and hear your "
   + "opponent's: play Stockfish or bots, practice blindfold chess, or play on Lichess. "
@@ -65,6 +65,7 @@ const SEO_DESCRIPTION = "Play chess entirely by voice, free. Say your moves and 
   + "No account needed, and it works offline."
 const htmlAttr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
 const SEO_HEAD = [
+  `<meta name="robots" content="noindex, nofollow" />`,
   `<meta name="description" content="${htmlAttr(SEO_DESCRIPTION)}" />`,
   `<link rel="canonical" href="${SITE_URL}" />`,
   `<meta property="og:type" content="website" />`,
@@ -162,13 +163,9 @@ return {
       generateBundle() {
         if (!STANDALONE)
           return
+        // a personal copy: kept out of search engines
         this.emitFile({ type : "asset", fileName : "robots.txt",
-          source : `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n` })
-        this.emitFile({ type : "asset", fileName : "sitemap.xml",
-          source : '<?xml version="1.0" encoding="UTF-8"?>\n'
-            + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + `  <url><loc>${SITE_URL}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url>\n`
-            + '</urlset>\n' })
+          source : "User-agent: *\nDisallow: /\n" })
       }
     },
     VitePWA({

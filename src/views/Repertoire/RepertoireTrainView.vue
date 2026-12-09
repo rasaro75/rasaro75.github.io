@@ -1,0 +1,661 @@
+<template>
+  <ion-page id="repertoire-page">
+    <ion-content>
+      <TopLine :style="styleTopline" :title="playTitle" :microphoneIsMuted="microphoneIsMuted"
+               @topline-click="toplineClick"/>
+      <div :style="styleMiddle">
+
+        <!-- choose what to train -->
+        <div v-if="showState == SHOW_MENU" class="rep-menu" :class="{ 'text-dark' : isDark, 'text-light' : !isDark }">
+          <ion-list>
+            <ion-item v-for="item in menuItems" :key="item.key" button @click="menuChoice(item.key)">
+              <ion-label class="ion-text-wrap">
+                <h2>{{ item.label }}</h2>
+                <p>{{ item.detail }}</p>
+              </ion-label>
+            </ion-item>
+            <ion-item>
+              <ion-label class="ion-text-wrap">
+                <p>Say: <b>white</b>, <b>black</b>, <b>both</b>, <b>mistakes</b>,
+                   <b>random</b> or <b>in order</b>, <b>done</b>.</p>
+                <p>While training: your move (as in Verbal Chess), <b>repeat</b>, <b>moves</b>, <b>hint</b>,
+                   <b>answer</b>, <b>restart</b>, <b>skip</b>, <b>score</b>, <b>stop</b>, <b>describe</b>…, <b>mute</b> / <b>listen</b>.</p>
+              </ion-label>
+            </ion-item>
+            <ion-item>
+              <ion-label class="ion-text-wrap">
+                <p>{{ repertoireSourceText }}</p>
+              </ion-label>
+              <ion-button slot="end" size="small" @click="pickPgnFiles">Load PGN</ion-button>
+              <ion-button v-if="hasCustom" slot="end" size="small" fill="outline" @click="resetRepertoire">Remove</ion-button>
+            </ion-item>
+            <ion-item>
+              <ion-button slot="end" size="small" fill="outline" color="danger" @click="resetProgressClick">
+                {{ resetProgressLabel }}
+              </ion-button>
+            </ion-item>
+          </ion-list>
+          <input ref="fileInput" type="file" accept=".pgn,text/plain" multiple style="display:none" @change="pgnFilesChosen"/>
+        </div>
+
+        <!-- training -->
+        <div v-show="showState == SHOW_TRAIN">
+          <div v-show="showBoard" id="the-board" :style="styleBoard">
+            <CMChessboard :fen="forceFen" :validMoves="availableMoves"
+                          :orientation="orientation"
+                          :boardSize="boardSize"
+                          :animateOnePly="animateFen"
+                          :pieceSet="pieceSet"
+                          @board-move="boardMove" />
+          </div>
+          <div :style="styleTextArea" :class="{ 'text-dark' : isDark,'text-light' : !isDark }">
+            <div v-html="textareaMessage"></div>
+          </div>
+        </div>
+      </div>
+      <ToolBar :style="styleToolbar" :elements="toolbarElements" :trigger="toolbarTrigger" @toolbar-click="toolbarClick" />
+    </ion-content>
+  </ion-page>
+</template>
+
+<script setup>
+  // Opening repertoire trainer: the app plays the opponent's moves of each
+  // repertoire line and the player says theirs, by voice, as in an
+  // interactive lesson. Lines, progress and options are kept on the device.
+
+  import { IonPage, IonContent, IonList, IonItem, IonLabel, IonButton } from '@ionic/vue';
+  import CMChessboard from '@/components/CMChessboard.vue'
+  import { Chess } from 'chess.js'
+  import { computed } from "@vue/reactivity"
+  import { ref, watch, onMounted, onUnmounted } from 'vue'
+  import ToolBar from '@/components/ToolBar.vue'
+  import TopLine from '@/components/TopLine.vue'
+  import { useConnectionStore } from '@/stores/connectionStore';
+  import { useWindowSizeStore } from '@/stores/windowSizeStore';
+  import { buildWordList, parseGameWordsSaid, processDescribe } from '@/composables/parsePlay.js'
+  import { buildAvailableMoves, buildVerbalSan, getPieceSetName } from '@/composables/blindfoldSupport.js'
+  import { buildStyleToolbar, buildStyleTopline, availableWidthHeight, buildStyleMiddle,
+           calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
+  import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
+           loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
+           loadTrainerOptions, saveTrainerOptions } from '@/composables/repertoireTrainer.js'
+
+  const emit = defineEmits(['where-next','word-list','mic-is-muted','string-to-speak'])
+
+  const props = defineProps({
+    wordsSaid : { type : String, default : "" },
+    wordsSaidTrigger : { type : Number, default : 0 }
+  })
+  const wordsSaidTrigger = computed({get() {return props.wordsSaidTrigger}})
+
+  const connectionStore = useConnectionStore()
+  const windowSizeStore = useWindowSizeStore()
+  const fileWords = connectionStore.getFileWords
+  const isDark = ref(connectionStore.getDarkmode != "light")
+
+  const SHOW_MENU = 0
+  const SHOW_TRAIN = 1
+  const showState = ref(SHOW_MENU)
+
+  const playTitle = ref("Opening Trainer")
+  const microphoneIsMuted = ref(connectionStore.getMicrophoneIsMuted)
+  emit("mic-is-muted", microphoneIsMuted.value)
+
+  // ---- words the recognizer listens for
+
+  const menuWords = "command white black both mistakes mistake review random order in sequence done mute listen ignore score"
+  const trainCommandWords = "command repeat moves hint answer restart skip next score stop done mute listen board again"
+  const wordlistMenu = menuWords
+  const wordlistTrain = buildWordList("computer", connectionStore.getLanguageInUse) + " " + trainCommandWords
+  const wordlist = ref(wordlistMenu)
+  emit("word-list", wordlist.value)
+
+  // ---- repertoire, progress, options
+
+  var repertoire = loadRepertoire()          // { lines : [...], custom : bool, name : string }
+  var progress = loadProgress()
+  var options = loadTrainerOptions()         // { order : "random"|"sequence", nextIndex : {w,b,both} }
+
+  const repertoireSourceText = ref("")
+  const hasCustom = ref(false)
+  const resetProgressLabel = ref("Reset progress")
+  var resetProgressArmed = false
+  const fileInput = ref(null)
+
+  const menuItems = ref([])
+  function buildMenu() {
+    const lines = repertoire.lines
+    const items = []
+    for (const [key, label, color] of [["white", "White repertoire", "w"], ["black", "Black repertoire", "b"], ["both", "Both colors", null]]) {
+      const set = lines.filter(l => color == null || l.color == color)
+      const s = setSummary(set, progress)
+      items.push({ key, label, detail : s.total + " lines · " + s.seen + " practised · " + s.mastered + " mastered · " + s.mistakes + " to review" })
+    }
+    const all = setSummary(lines, progress)
+    items.push({ key : "mistakes", label : "Review mistakes", detail : all.mistakes + " lines failed last time" })
+    items.push({ key : "order", label : "Order: " + (options.order == "random" ? "random (failed and new lines first)" : "in order"),
+                 detail : "Tap or say random / in order to change" })
+    menuItems.value = items
+    hasCustom.value = repertoire.custom
+    repertoireSourceText.value = repertoire.custom ? "Loaded PGN: " + repertoire.name + " (" + lines.length + " lines)" :
+                                 "No repertoire yet: tap Load PGN and choose your PGN files. They stay on this device."
+  }
+  buildMenu()
+
+  // ---- training state
+
+  var currentSet = []            // lines being trained
+  var currentSetKey = "both"
+  var line = null                // current line
+  var ply = 0                    // index into line.san of the next move to play
+  var myColor = "w"
+  var wrongTries = 0
+  var lineClean = true           // no wrong move, hint or answer in this line
+  var waitingForPlayer = false
+  var lastSpoken = ""
+  var lastSpokenAsOpponent = false
+  var sessionDone = 0
+  var sessionClean = 0
+  var pendingTimer = null
+
+  const chess = new Chess()
+  const availableMoves = ref([])
+  const INITIAL_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  const forceFen = ref(INITIAL_FEN)
+  var fenOfCurrentBoard = INITIAL_FEN
+  const animateFen = ref([])
+  const orientation = ref("white")
+  const pieceSet = ref(getPieceSetName(1))
+  const showBoard = ref(options.showBoard === true)
+  const textareaMessage = ref("")
+
+  // ---- toolbar
+
+  const TB_MENU = [ { index : 0, label : "White", disabled : false }, { index : 1, label : "Black", disabled : false },
+                    { index : 2, label : "Both", disabled : false }, { index : 3, label : "Mistakes", disabled : false } ]
+  const TB_TRAIN = [ { index : 0, label : "Hint", disabled : false }, { index : 1, label : "Answer", disabled : false },
+                     { index : 2, label : "Skip", disabled : false }, { index : 3, label : "Board", disabled : false },
+                     { index : 4, label : "Stop", disabled : false } ]
+  const toolbarElements = ref(TB_MENU)
+  const toolbarTrigger = ref(0)
+
+  function toolbarClick(index) {
+    if (showState.value == SHOW_MENU)
+      processWords(["command white", "command black", "command both", "command mistakes"][index])
+    else
+      processWords(["command hint", "command answer", "command skip", "command board", "command stop"][index])
+  }
+
+  function toplineClick(whatClicked) {
+    switch (whatClicked) {
+      case "done" :
+        processWords(showState.value == SHOW_TRAIN ? "command stop" : "command done")
+        break
+      case "microphone" :
+        setMuted(!microphoneIsMuted.value)
+        break
+    }
+  }
+
+  function setMuted(muted) {
+    microphoneIsMuted.value = muted
+    emit("mic-is-muted", muted)
+    connectionStore.setMicrophoneIsMuted(muted)
+  }
+
+  // ---- speaking
+
+  function say(text, asOpponent) {
+    lastSpoken = text
+    lastSpokenAsOpponent = asOpponent
+    emit('string-to-speak', !asOpponent, text)
+  }
+
+  function verbal(san, fen) {
+    chess.load(fen)
+    const m = chess.move(san)
+    return buildVerbalSan(m, fileWords)
+  }
+
+  // ---- layout
+
+  const TEXTAREA_FONTSIZE = 18
+  const styleToolbar = ref(buildStyleToolbar(availableWidthHeight()))
+  const styleTopline = ref(buildStyleTopline(availableWidthHeight()))
+  const styleMiddle = ref(buildStyleMiddle(availableWidthHeight()))
+  const boardSize = ref(100)
+  const styleBoard = ref({ position : "absolute", top : "0px", left : "0px", width : "0px", height : "0px" })
+  const styleTextArea = ref({ position : "absolute", "overflow-y" : "auto", top : "0px", left : "0px",
+                              width : "0px", height : "0px", "font-size" : TEXTAREA_FONTSIZE + "px",
+                              "text-align" : "center", "line-height" : "1.3em", padding : "8px" })
+
+  function updateWidthHeights() {
+    const space = availableWidthHeight()
+    styleToolbar.value = buildStyleToolbar(space)
+    styleTopline.value = buildStyleTopline(space)
+    styleMiddle.value = buildStyleMiddle(space)
+    const portrait = isScreenPortraitOrientation(space)
+    if (!showBoard.value) {
+      styleTextArea.value.top = "0px"
+      styleTextArea.value.left = space.leftRightIndent + "px"
+      styleTextArea.value.width = (space.width - space.leftRightIndent * 2) + "px"
+      styleTextArea.value.height = (space.height - space.topIndent - 56) + "px"
+      return
+    }
+    if (portrait) {
+      const b = calculateChessBoardRect({ width : space.width, height : space.height - TEXTAREA_FONTSIZE * 8 - space.topIndent - 56, isPortrait : true }, 1.0)
+      setBoard(b.width, b.height, b.y, b.x + space.leftRightIndent)
+      styleTextArea.value.top = (b.y + b.height) + "px"
+      styleTextArea.value.left = space.leftRightIndent + "px"
+      styleTextArea.value.width = (space.width - space.leftRightIndent * 2) + "px"
+      styleTextArea.value.height = Math.max(60, space.height - space.topIndent - 56 - b.y - b.height) + "px"
+    }
+    else {
+      const b = calculateChessBoardRect({ width : space.width - 220, height : space.height - space.topIndent - 56, isPortrait : false }, 1.0)
+      setBoard(b.width, b.height, b.y, b.x + space.leftRightIndent)
+      const left = b.x + space.leftRightIndent + b.width + space.leftRightIndent
+      styleTextArea.value.top = "0px"
+      styleTextArea.value.left = left + "px"
+      styleTextArea.value.width = (space.width - left) + "px"
+      styleTextArea.value.height = (space.height - space.topIndent - 56) + "px"
+    }
+  }
+  function setBoard(w, h, top, left) {
+    boardSize.value = h
+    styleBoard.value = { position : "absolute", width : w + "px", height : h + "px", top : top + "px", left : left + "px" }
+  }
+
+  watch(() => windowSizeStore.getWindowSize, () => updateWidthHeights())
+  onMounted(() => {
+    updateWidthHeights()
+    say(repertoire.lines.length ? "Opening trainer. Say white, black, both, or mistakes." :
+        "Opening trainer. Load your PGN files first.", false)
+  })
+  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer) })
+
+  // ---- menu actions
+
+  function menuChoice(key) {
+    switch (key) {
+      case "white" : case "black" : case "both" : case "mistakes" :
+        startSet(key)
+        break
+      case "order" :
+        setOrder(options.order == "random" ? "sequence" : "random")
+        break
+    }
+  }
+
+  function setOrder(order) {
+    options.order = order
+    saveTrainerOptions(options)
+    buildMenu()
+    say(order == "random" ? "Random order. Failed and new lines first." : "Lines in order.", false)
+  }
+
+  function startSet(key) {
+    const lines = repertoire.lines
+    if (key == "mistakes") {
+      currentSet = lines.filter(l => progress[l.id] && progress[l.id].lastOk === false)
+      if (currentSet.length == 0) {
+        say("There are no mistakes to review.", false)
+        return
+      }
+    }
+    else
+      currentSet = lines.filter(l => key == "both" || l.color == (key == "white" ? "w" : "b"))
+    if (currentSet.length == 0) {
+      say("No lines.", false)
+      return
+    }
+    currentSetKey = key
+    sessionDone = 0
+    sessionClean = 0
+    showState.value = SHOW_TRAIN
+    toolbarElements.value = TB_TRAIN
+    toolbarTrigger.value++
+    wordlist.value = wordlistTrain
+    emit("word-list", wordlist.value)
+    updateWidthHeights()
+    nextLine(null)
+  }
+
+  function backToMenu() {
+    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    waitingForPlayer = false
+    showState.value = SHOW_MENU
+    toolbarElements.value = TB_MENU
+    toolbarTrigger.value++
+    wordlist.value = wordlistMenu
+    emit("word-list", wordlist.value)
+    buildMenu()
+    playTitle.value = "Opening Trainer"
+    say(sessionDone > 0 ? "Session: " + sessionClean + " of " + sessionDone + " lines without mistakes." : "Menu.", false)
+  }
+
+  // ---- training flow
+
+  function nextLine(prefix) {
+    const keyForOrder = currentSetKey
+    if (currentSetKey == "mistakes")
+      currentSet = currentSet.filter(l => !(progress[l.id] && progress[l.id].lastOk === true))
+    if (currentSet.length == 0) {
+      say((prefix ? prefix + " " : "") + "All mistakes reviewed.", false)
+      pendingTimer = setTimeout(backToMenu, 2500)
+      return
+    }
+    const r = pickNextLine(currentSet, progress, options, keyForOrder, line ? line.id : null)
+    saveTrainerOptions(options)
+    startLine(r, prefix)
+  }
+
+  function startLine(l, prefix) {
+    line = l
+    ply = 0
+    wrongTries = 0
+    lineClean = true
+    myColor = l.color
+    orientation.value = myColor == "w" ? "white" : "black"
+    setPosition(INITIAL_FEN, null)
+    const colorName = myColor == "w" ? "White" : "Black"
+    playTitle.value = colorName + " " + l.num
+    let intro = (prefix ? prefix + "\t" : "") + colorName + ", line " + l.num + "."
+    if (myColor == "w") {
+      waitingForPlayer = true
+      showText("Your move.")
+      say(intro + "\tYour move.", false)
+    }
+    else {
+      // the opponent (White) starts
+      const san = line.san[0]
+      const v = verbal(san, fenOfCurrentBoard)
+      say(intro, false)
+      playOpponentMove(san, v)
+    }
+  }
+
+  function playOpponentMove(san, verbalMove) {
+    chess.load(fenOfCurrentBoard)
+    const m = chess.move(san)
+    const before = fenOfCurrentBoard
+    ply++
+    setPosition(m.after, before)
+    say(verbalMove, true)
+    if (ply >= line.san.length) {
+      lineFinished()
+      return
+    }
+    waitingForPlayer = true
+    wrongTries = 0
+    showText("Your move.")
+  }
+
+  function setPosition(fen, previousFen) {
+    fenOfCurrentBoard = fen
+    if (previousFen)
+      animateFen.value = [previousFen, fen]
+    forceFen.value = fen
+    chess.load(fen)
+    availableMoves.value = buildAvailableMoves(chess.moves({ verbose : true }), true)
+  }
+
+  function movesSoFarText() {
+    const c = new Chess()
+    const out = []
+    for (let i = 0; i < ply; i++) {
+      const m = c.move(line.san[i])
+      out.push((i % 2 == 0 ? (i / 2 + 1) + ". " : "") + m.san)
+    }
+    return out.join(" ")
+  }
+
+  function showText(status) {
+    textareaMessage.value = "<b>" + playTitle.value + "</b>" +
+        (line && line.chapter ? "<br><small>" + escapeHtml(line.chapter) + "</small>" : "") +
+        "<br><br>" + escapeHtml(movesSoFarText() || "—") + "<br><br><b>" + escapeHtml(status) + "</b>" +
+        "<br><br><small>Session: " + sessionClean + " / " + sessionDone + " clean</small>"
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ "&" : "&amp;", "<" : "&lt;", ">" : "&gt;", '"' : "&quot;" }[c]))
+  }
+
+  function playerMoved(index) {
+    if (!waitingForPlayer || line == null)
+      return
+    const played = availableMoves.value[index]
+    const expected = line.san[ply]
+    if (sameMove(played.san, expected)) {
+      waitingForPlayer = false
+      const before = fenOfCurrentBoard
+      ply++
+      setPosition(played.fen, before)
+      if (ply >= line.san.length) {
+        lineFinished()
+        return
+      }
+      const san = line.san[ply]
+      playOpponentMove(san, verbal(san, fenOfCurrentBoard))
+      return
+    }
+    // wrong move
+    lineClean = false
+    wrongTries++
+    const heard = buildVerbalSan(played.chessJS, fileWords)
+    if (wrongTries >= 3) {
+      const v = verbal(expected, fenOfCurrentBoard)
+      showText("The move is " + expected + ". Say it.")
+      say("No.\tThe move is\t" + v + ".\tSay it.", false)
+    }
+    else {
+      showText("Not " + played.san + ". Try again.")
+      say("No,\t" + heard + ".\tTry again.", false)
+    }
+  }
+
+  function sameMove(a, b) {
+    const strip = s => s.replace(/[+#!?]/g, "")
+    return strip(a) == strip(b)
+  }
+
+  function lineFinished() {
+    waitingForPlayer = false
+    sessionDone++
+    if (lineClean)
+      sessionClean++
+    recordResult(progress, line.id, lineClean)
+    saveProgress(progress)
+    showText(lineClean ? "Line complete." : "Line complete, with mistakes.")
+    const msg = lineClean ? "Line complete." : "Line complete. It will come back soon."
+    pendingTimer = setTimeout(() => { pendingTimer = null; nextLine(msg) }, 1800)
+  }
+
+  // ---- commands
+
+  function trainCommand(cmd) {
+    switch (cmd) {
+      case "repeat" :
+        if (lastSpoken)
+          say(lastSpoken, lastSpokenAsOpponent)
+        break
+      case "moves" : {
+        const c = new Chess()
+        const parts = []
+        for (let i = 0; i < ply; i++) {
+          const m = c.move(line.san[i])
+          parts.push(buildVerbalSan(m, fileWords))
+        }
+        say(parts.length ? parts.join(",\t") : "No moves yet.", false)
+        break
+      }
+      case "hint" :
+        if (!waitingForPlayer) break
+        lineClean = false
+        say(hintFor(line.san[ply]), false)
+        break
+      case "answer" :
+        if (!waitingForPlayer) break
+        lineClean = false
+        wrongTries = 3
+        showText("The move is " + line.san[ply] + ". Say it.")
+        say("The move is\t" + verbal(line.san[ply], fenOfCurrentBoard) + ".\tSay it.", false)
+        break
+      case "restart" :
+        if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+        startLine(line, null)
+        break
+      case "skip" :
+        if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+        waitingForPlayer = false
+        nextLine("Skipped.")
+        break
+      case "score" :
+        say(sessionClean + " of " + sessionDone + " lines without mistakes.", false)
+        break
+      case "board" :
+        showBoard.value = !showBoard.value
+        options.showBoard = showBoard.value
+        saveTrainerOptions(options)
+        updateWidthHeights()
+        break
+      case "stop" :
+        backToMenu()
+        break
+      case "mute" :
+        setMuted(true)
+        break
+      case "listen" :
+        setMuted(false)
+        break
+    }
+  }
+
+  function hintFor(san) {
+    if (san.startsWith("O-O-O")) return "Castle, queen side."
+    if (san.startsWith("O-O")) return "Castle."
+    const names = { N : "Knight", B : "Bishop", R : "Rook", Q : "Queen", K : "King" }
+    const piece = names[san[0]] || "Pawn"
+    return piece + " move" + (san.includes("x") ? ", a capture." : ".")
+  }
+
+  // command words, with or without the word "command" first
+  const TRAIN_COMMANDS = { repeat : "repeat", again : "repeat", moves : "moves", hint : "hint", answer : "answer",
+                           restart : "restart", skip : "skip", next : "skip", score : "score", stop : "stop",
+                           done : "stop", mute : "mute", listen : "listen", board : "board" }
+  const MENU_COMMANDS = { white : "white", black : "black", both : "both", mistakes : "mistakes", mistake : "mistakes",
+                          review : "mistakes", random : "random", order : "sequence", sequence : "sequence",
+                          done : "done", mute : "mute", listen : "listen", score : "score" }
+
+  function findCommand(words, table) {
+    for (const w of words)
+      if (table[w])
+        return table[w]
+    return null
+  }
+
+  function processWords(text) {
+    if (text == null || text == "")
+      return
+    const words = text.toLowerCase().split(" ").filter(w => w != "")
+    if (words.includes("ignore"))
+      return
+
+    if (showState.value == SHOW_MENU) {
+      const cmd = findCommand(words, MENU_COMMANDS)
+      switch (cmd) {
+        case "white" : case "black" : case "both" : case "mistakes" :
+          startSet(cmd); break
+        case "random" : setOrder("random"); break
+        case "sequence" : setOrder("sequence"); break
+        case "done" : emit("where-next", "/"); break
+        case "mute" : setMuted(true); break
+        case "listen" : setMuted(false); break
+      }
+      return
+    }
+
+    // training: a command word wins over a move
+    const cmd = findCommand(words, TRAIN_COMMANDS)
+    if (cmd && !words.includes("describe")) {
+      trainCommand(cmd)
+      return
+    }
+    const r = parseGameWordsSaid(words.join(" "), true, false, availableMoves, "no")
+    switch (r[0]) {
+      case "play" :
+        playerMoved(r[1])
+        break
+      case "ambiguous" :
+        say(r[2], false)
+        break
+      case "describe" :
+        say(processDescribe(r[1], r[2], r[3], r[4], r[5], r[6], fileWords, fenOfCurrentBoard), false)
+        break
+    }
+  }
+
+  function boardMove(arrayIndex) {
+    playerMoved(arrayIndex)
+  }
+
+  watch(wordsSaidTrigger, () => processWords(props.wordsSaid))
+
+  // ---- PGN loading and progress reset (menu)
+
+  function pickPgnFiles() {
+    fileInput.value?.click()
+  }
+
+  async function pgnFilesChosen(event) {
+    const files = Array.from(event.target.files || [])
+    if (files.length == 0) return
+    let lines = []
+    const names = []
+    for (const f of files) {
+      const text = await f.text()
+      lines = lines.concat(parseRepertoirePgn(text, f.name))
+      names.push(f.name)
+    }
+    event.target.value = ""
+    if (lines.length == 0) {
+      say("No lines found in that file.", false)
+      return
+    }
+    repertoire = saveCustomRepertoire(lines, names.join(", "))
+    buildMenu()
+    say("Loaded " + lines.length + " lines.", false)
+  }
+
+  function resetRepertoire() {
+    clearCustomRepertoire()
+    repertoire = loadRepertoire()
+    buildMenu()
+    say("Repertoire removed.", false)
+  }
+
+  function resetProgressClick() {
+    if (!resetProgressArmed) {
+      resetProgressArmed = true
+      resetProgressLabel.value = "Tap again to reset"
+      setTimeout(() => { resetProgressArmed = false; resetProgressLabel.value = "Reset progress" }, 4000)
+      return
+    }
+    resetProgressArmed = false
+    resetProgressLabel.value = "Reset progress"
+    progress = {}
+    saveProgress(progress)
+    buildMenu()
+    say("Progress reset.", false)
+  }
+
+  // test hook (development only): feed recognised text without a microphone
+  if (import.meta.env.DEV)
+    window.__repertoireSay = (text) => processWords(text)
+</script>
+
+<style scoped>
+.rep-menu {
+  height: 100%;
+  overflow-y: auto;
+}
+</style>
