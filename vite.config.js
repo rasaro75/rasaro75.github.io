@@ -54,6 +54,41 @@ const APP = STANDALONE ? {
   appleTitle : "Verbal Chess"
 }
 
+// Search engines and link previews (free version only). Google's
+// verification code, if one is set, comes from the GOOGLE_SITE_VERIFICATION
+// Actions variable (see .github/workflows/publish.yml).
+const SITE_URL = "https://verbalchess.github.io/"
+const SEO_TITLE = "Verbal Chess (free): play chess by voice"
+const SEO_DESCRIPTION = "Play chess entirely by voice, free. Say your moves and hear your "
+  + "opponent's: play Stockfish or bots, practice blindfold chess, or play on Lichess. "
+  + "Made for blind and visually impaired players and anyone who wants hands-free chess. "
+  + "No account needed, and it works offline."
+const htmlAttr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
+const SEO_HEAD = [
+  `<meta name="description" content="${htmlAttr(SEO_DESCRIPTION)}" />`,
+  `<link rel="canonical" href="${SITE_URL}" />`,
+  `<meta property="og:type" content="website" />`,
+  `<meta property="og:site_name" content="Verbal Chess" />`,
+  `<meta property="og:title" content="${htmlAttr(SEO_TITLE)}" />`,
+  `<meta property="og:description" content="${htmlAttr(SEO_DESCRIPTION)}" />`,
+  `<meta property="og:url" content="${SITE_URL}" />`,
+  `<meta property="og:image" content="${SITE_URL}verbal_free_512.png" />`,
+  `<meta name="twitter:card" content="summary" />`,
+  env.GOOGLE_SITE_VERIFICATION
+    ? `<meta name="google-site-verification" content="${htmlAttr(env.GOOGLE_SITE_VERIFICATION)}" />` : "",
+  `<script type="application/ld+json">${JSON.stringify({
+    "@context" : "https://schema.org", "@type" : "WebApplication",
+    name : "Verbal Chess (free version)", url : SITE_URL,
+    description : SEO_DESCRIPTION, applicationCategory : "GameApplication",
+    operatingSystem : "Any (web browser)", isAccessibleForFree : true,
+    offers : { "@type" : "Offer", price : "0", priceCurrency : "USD" },
+    license : "https://opensource.org/licenses/MIT"
+  })}</script>`
+].filter((line) => line != "").map((line) => "  " + line).join("\n")
+// Shown if scripts are off, and read by crawlers that don't run the app.
+const SEO_NOSCRIPT = `<noscript><h1>Verbal Chess: play chess by voice</h1><p>${htmlAttr(SEO_DESCRIPTION)}</p>`
+  + `<p>Verbal Chess needs JavaScript turned on.</p></noscript>`
+
 return {
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(version)
@@ -113,6 +148,28 @@ return {
         .replace('<title>Verbal Chess</title>', `<title>${APP.name}</title>`)
         .replace('<meta name="apple-mobile-web-app-title" content="Verbal Chess" />',
                  `<meta name="apple-mobile-web-app-title" content="${APP.appleTitle}" />`)
+    },
+    // What search engines and link previews read, for the free version only
+    // (the server build, verbalchess.fun, is left as it was).
+    {
+      name : "search-engines",
+      apply : "build",
+      transformIndexHtml : (html) => STANDALONE ? html
+        .replace('<html lang="">', '<html lang="en">')
+        .replace(`<title>${APP.name}</title>`, `<title>${SEO_TITLE}</title>`)
+        .replace('</head>', SEO_HEAD + '\n</head>')
+        .replace('<div id="app"></div>', '<div id="app"></div>\n    ' + SEO_NOSCRIPT) : html,
+      generateBundle() {
+        if (!STANDALONE)
+          return
+        this.emitFile({ type : "asset", fileName : "robots.txt",
+          source : `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n` })
+        this.emitFile({ type : "asset", fileName : "sitemap.xml",
+          source : '<?xml version="1.0" encoding="UTF-8"?>\n'
+            + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + `  <url><loc>${SITE_URL}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url>\n`
+            + '</urlset>\n' })
+      }
     },
     VitePWA({
       registerType: 'autoUpdate',
