@@ -495,8 +495,7 @@
     localStorage.setItem("url_a","")
   }
 
-  // start the ball rolling to get the MP3
-  getWelcomeMp3()
+  // (The welcome clip's address is fixed: connectionStore.getWelcomeMp3URL.)
 
   const startASRStatus = ref("start")
   const startASRStatusTrigger = ref(0)
@@ -1409,49 +1408,6 @@
     showTrigger.value++
   }
   
-  // save the URL so it is ready to use
-  function processWelcomeMp3JsonResponse(json) {
-    //console.log(" mp3 callback in main",json)
-
-    // The server answers {error: ...} when it can't make the clip (e.g. a
-    // saved voice it no longer offers); there's nothing to prepare then.
-    if (json == "" || typeof json['locations'] != "string") {
-      if (json && json.error)
-        console.log("Welcome MP3 not available:", json.error)
-      return
-    }
-
-    const urlBase = "https://www.verbalchess.fun/"
-    const directory = json['dir']
-    const locations = json['locations'].split("\t")
-    const url =  urlBase + directory + locations[0]
-
-    console.log("!!!!!!!!!!!!!!!!!!!!!!!!! URL for Welcome MP3",url)
-
-  }
-
-  // get the MP3 URL so when IOS user clicks button, it is ready to play
-  function getWelcomeMp3() {
-
-    if (!connectionStore.getUseServer)    // standalone: no server clip to prepare
-      return
-
-    var url_a = localStorage.getItem("url_a")
-    const isUrlFromAndroid = url_a != null && url_a == "android" && typeof(Android) != "undefined"
-    const isUrlFromIOS = url_a != null && url_a == "ios"
-
-    var formData = {
-      vendor : connectionStore.getPlayerMp3Vendor ,
-      voice : connectionStore.getPlayerMp3Name ,
-      language : connectionStore.getPlayerMp3Lang  ,
-      text : (isUrlFromIOS || isUrlFromIOS) ? translatePhrase("Verbal Chess Web Edition") 
-                      : translatePhrase("Welcome to Verbal Chess")
-    }
-    
-    //console.log("**************** get mp3 formdata",formData)
-    useGetData("get_mp3_tab.php", formData,processWelcomeMp3JsonResponse)
-  }
-
   watch(() => windowSizeStore.getWindowSize, () => {
     //console.log('*********** window size changes detected')
     windowSizeRef.value = { width : windowSizeStore.getWindowSize['width'],
