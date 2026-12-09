@@ -127,6 +127,7 @@ import { usePwaStore } from '@/stores/pwaStore';
 
 import { translateEnglishWords, translatePhrase } from '@/composables/translation';
 import { doStartupCheck } from '@/composables/startupCheck.js'
+import { trainerText } from '@/composables/repertoireTranslations.js'
 import TopLine from '@/components/TopLine.vue'
 import { voiceAddMicrophoneSupport } from '@/composables/voicesSupport.js'
 import { getURLContents } from '@/composables/getData.js'
@@ -216,7 +217,7 @@ function dismissSafariTip() {
 
 const playLichessString = ref(translateEnglishWords("Play on line - Lichess"))
 const playEnginesString = ref(translateEnglishWords("Play Engines & Friends"))
-const trainOpeningsString = ref("Train Openings")
+const trainOpeningsString = ref(trainerText(connectionStore.getLanguageInUse).menuLabel)
 const showLandingPageString = ref(translateEnglishWords("Show Landing Page"))
 
 const part1ofInfoLine = ref(translatePhrase("Say"))

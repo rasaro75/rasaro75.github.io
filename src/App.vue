@@ -362,6 +362,7 @@
 
   import { verifyMp3NameLanguage } from '@/composables/mp3Support.js'
   import { openMicrophone, setAudioSessionType } from '@/composables/micAudioRoute.js'
+  import { isCarMode } from '@/composables/carAudio.js'
   import CancelSubscriptionView from '@/views/Account/CancelSubscriptionView.vue';
   import DeleteAccountView from '@/views/Account/DeleteAccountView.vue';
   import StripeAccountView from '@/views/Urlactions/StripeAccountView.vue';
@@ -783,9 +784,16 @@
   var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
   var microphoneReleased = false     // released for speech, to be reopened
 
+  // Car mode (opening trainer): with a Bluetooth hands-free, releasing the
+  // microphone switches the car between its call and music modes, and the car
+  // then starts other media apps. So in car mode the microphone stays open.
+  function releaseMicForSpeech() {
+    return RELEASE_MIC_FOR_SPEECH && !isCarMode()
+  }
+
   function startSpeechOnApple() {
     phrasesSpeaking++
-    if (RELEASE_MIC_FOR_SPEECH)
+    if (releaseMicForSpeech())
       pauseMicrophoneForSpeech()
   }
 
@@ -808,7 +816,7 @@
     // a moment's pause, in case the next phrase follows straight on
     setTimeout(() => {
       if (phrasesSpeaking == 0 && !speechSynthesis.speaking) {
-        if (RELEASE_MIC_FOR_SPEECH)
+        if (microphoneReleased)
           reopenMicrophoneAfterSpeech()
         else
           repairMicrophoneAfterSpeech()
@@ -1649,6 +1657,15 @@
   })
   
 
+
+  // development only: feed text as if the recognizer had heard it
+  if (import.meta.env.DEV)
+    window.__heard = (textNative) => {
+      const text = translateForeignWords(textNative)
+      wordsSaid.value = text
+      wordsSaidTrigger.value++
+      return text
+    }
 </script>
 
 <style>

@@ -16,18 +16,16 @@
             </ion-item>
             <ion-item>
               <ion-label class="ion-text-wrap">
-                <p>Say: <b>white</b>, <b>black</b>, <b>both</b>, <b>mistakes</b>,
-                   <b>random</b> or <b>in order</b>, <b>done</b>.</p>
-                <p>While training: your move (as in Verbal Chess), <b>repeat</b>, <b>moves</b>, <b>hint</b>,
-                   <b>answer</b>, <b>restart</b>, <b>skip</b>, <b>score</b>, <b>stop</b>, <b>describe</b>…, <b>mute</b> / <b>listen</b>.</p>
+                <p v-html="T.helpMenu"></p>
+                <p v-html="T.helpTrain"></p>
               </ion-label>
             </ion-item>
             <ion-item>
               <ion-label class="ion-text-wrap">
                 <p>{{ repertoireSourceText }}</p>
               </ion-label>
-              <ion-button slot="end" size="small" @click="pickPgnFiles">Load PGN</ion-button>
-              <ion-button v-if="hasCustom" slot="end" size="small" fill="outline" @click="resetRepertoire">Remove</ion-button>
+              <ion-button slot="end" size="small" @click="pickPgnFiles">{{ T.loadPgn }}</ion-button>
+              <ion-button v-if="hasCustom" slot="end" size="small" fill="outline" @click="resetRepertoire">{{ T.remove }}</ion-button>
             </ion-item>
             <ion-item>
               <ion-button slot="end" size="small" fill="outline" color="danger" @click="resetProgressClick">
@@ -76,6 +74,8 @@
   import { buildAvailableMoves, buildVerbalSan, getPieceSetName } from '@/composables/blindfoldSupport.js'
   import { buildStyleToolbar, buildStyleTopline, availableWidthHeight, buildStyleMiddle,
            calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
+  import { trainerText } from '@/composables/repertoireTranslations.js'
+  import { isCarMode, setCarMode, startCarAudio, stopCarAudio, updateCarTitle } from '@/composables/carAudio.js'
   import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
            loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
            loadTrainerOptions, saveTrainerOptions } from '@/composables/repertoireTrainer.js'
@@ -92,19 +92,20 @@
   const windowSizeStore = useWindowSizeStore()
   const fileWords = connectionStore.getFileWords
   const isDark = ref(connectionStore.getDarkmode != "light")
+  const T = trainerText(connectionStore.getLanguageInUse)
 
   const SHOW_MENU = 0
   const SHOW_TRAIN = 1
   const showState = ref(SHOW_MENU)
 
-  const playTitle = ref("Opening Trainer")
+  const playTitle = ref(T.title)
   const microphoneIsMuted = ref(connectionStore.getMicrophoneIsMuted)
   emit("mic-is-muted", microphoneIsMuted.value)
 
   // ---- words the recognizer listens for
 
-  const menuWords = "command white black both mistakes mistake review random order in sequence done mute listen ignore score"
-  const trainCommandWords = "command repeat moves hint answer restart skip next score stop done mute listen board again"
+  const menuWords = "command white black both mistakes review random order in done mute listen ignore"
+  const trainCommandWords = "command repeat moves hint answer restart skip next score stop done mute listen board"
   const wordlistMenu = menuWords
   const wordlistTrain = buildWordList("computer", connectionStore.getLanguageInUse) + " " + trainCommandWords
   const wordlist = ref(wordlistMenu)
@@ -118,7 +119,7 @@
 
   const repertoireSourceText = ref("")
   const hasCustom = ref(false)
-  const resetProgressLabel = ref("Reset progress")
+  const resetProgressLabel = ref(T.resetProgress)
   var resetProgressArmed = false
   const fileInput = ref(null)
 
@@ -126,19 +127,18 @@
   function buildMenu() {
     const lines = repertoire.lines
     const items = []
-    for (const [key, label, color] of [["white", "White repertoire", "w"], ["black", "Black repertoire", "b"], ["both", "Both colors", null]]) {
+    for (const [key, label, color] of [["white", T.whiteRep, "w"], ["black", T.blackRep, "b"], ["both", T.bothRep, null]]) {
       const set = lines.filter(l => color == null || l.color == color)
       const s = setSummary(set, progress)
-      items.push({ key, label, detail : s.total + " lines · " + s.seen + " practised · " + s.mastered + " mastered · " + s.mistakes + " to review" })
+      items.push({ key, label, detail : T.setDetail(s) })
     }
     const all = setSummary(lines, progress)
-    items.push({ key : "mistakes", label : "Review mistakes", detail : all.mistakes + " lines failed last time" })
-    items.push({ key : "order", label : "Order: " + (options.order == "random" ? "random (failed and new lines first)" : "in order"),
-                 detail : "Tap or say random / in order to change" })
+    items.push({ key : "mistakes", label : T.reviewMistakes, detail : T.mistakesDetail(all.mistakes) })
+    items.push({ key : "order", label : options.order == "random" ? T.orderRandom : T.orderSequence, detail : T.orderDetail })
+    items.push({ key : "car", label : T.carMode(isCarMode()), detail : T.carModeDetail })
     menuItems.value = items
     hasCustom.value = repertoire.custom
-    repertoireSourceText.value = repertoire.custom ? "Loaded PGN: " + repertoire.name + " (" + lines.length + " lines)" :
-                                 "No repertoire yet: tap Load PGN and choose your PGN files. They stay on this device."
+    repertoireSourceText.value = repertoire.custom ? T.loaded(repertoire.name, lines.length) : T.noRepertoire
   }
   buildMenu()
 
@@ -171,11 +171,11 @@
 
   // ---- toolbar
 
-  const TB_MENU = [ { index : 0, label : "White", disabled : false }, { index : 1, label : "Black", disabled : false },
-                    { index : 2, label : "Both", disabled : false }, { index : 3, label : "Mistakes", disabled : false } ]
-  const TB_TRAIN = [ { index : 0, label : "Hint", disabled : false }, { index : 1, label : "Answer", disabled : false },
-                     { index : 2, label : "Skip", disabled : false }, { index : 3, label : "Board", disabled : false },
-                     { index : 4, label : "Stop", disabled : false } ]
+  const TB_MENU = [ { index : 0, label : T.tbWhite, disabled : false }, { index : 1, label : T.tbBlack, disabled : false },
+                    { index : 2, label : T.tbBoth, disabled : false }, { index : 3, label : T.tbMistakes, disabled : false } ]
+  const TB_TRAIN = [ { index : 0, label : T.tbHint, disabled : false }, { index : 1, label : T.tbAnswer, disabled : false },
+                     { index : 2, label : T.tbSkip, disabled : false }, { index : 3, label : T.tbBoard, disabled : false },
+                     { index : 4, label : T.tbStop, disabled : false } ]
   const toolbarElements = ref(TB_MENU)
   const toolbarTrigger = ref(0)
 
@@ -268,10 +268,9 @@
   watch(() => windowSizeStore.getWindowSize, () => updateWidthHeights())
   onMounted(() => {
     updateWidthHeights()
-    say(repertoire.lines.length ? "Opening trainer. Say white, black, both, or mistakes." :
-        "Opening trainer. Load your PGN files first.", false)
+    say(repertoire.lines.length ? T.sayWelcome : T.sayWelcomeEmpty, false)
   })
-  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer) })
+  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer); stopCarAudio() })
 
   // ---- menu actions
 
@@ -283,6 +282,11 @@
       case "order" :
         setOrder(options.order == "random" ? "sequence" : "random")
         break
+      case "car" :
+        setCarMode(!isCarMode())
+        buildMenu()
+        say(isCarMode() ? T.carOn : T.carOff, false)
+        break
     }
   }
 
@@ -290,7 +294,7 @@
     options.order = order
     saveTrainerOptions(options)
     buildMenu()
-    say(order == "random" ? "Random order. Failed and new lines first." : "Lines in order.", false)
+    say(order == "random" ? T.sayRandom : T.sayInOrder, false)
   }
 
   function startSet(key) {
@@ -298,14 +302,14 @@
     if (key == "mistakes") {
       currentSet = lines.filter(l => progress[l.id] && progress[l.id].lastOk === false)
       if (currentSet.length == 0) {
-        say("There are no mistakes to review.", false)
+        say(T.sayNoMistakes, false)
         return
       }
     }
     else
       currentSet = lines.filter(l => key == "both" || l.color == (key == "white" ? "w" : "b"))
     if (currentSet.length == 0) {
-      say("No lines.", false)
+      say(T.sayNoLines, false)
       return
     }
     currentSetKey = key
@@ -317,20 +321,22 @@
     wordlist.value = wordlistTrain
     emit("word-list", wordlist.value)
     updateWidthHeights()
+    startCarAudio(T.title, { next : () => processWords("command skip"), previous : () => processWords("command repeat") })
     nextLine(null)
   }
 
   function backToMenu() {
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
     waitingForPlayer = false
+    stopCarAudio()
     showState.value = SHOW_MENU
     toolbarElements.value = TB_MENU
     toolbarTrigger.value++
     wordlist.value = wordlistMenu
     emit("word-list", wordlist.value)
     buildMenu()
-    playTitle.value = "Opening Trainer"
-    say(sessionDone > 0 ? "Session: " + sessionClean + " of " + sessionDone + " lines without mistakes." : "Menu.", false)
+    playTitle.value = T.title
+    say(sessionDone > 0 ? T.saySession(sessionClean, sessionDone) : T.sayMenu, false)
   }
 
   // ---- training flow
@@ -340,7 +346,7 @@
     if (currentSetKey == "mistakes")
       currentSet = currentSet.filter(l => !(progress[l.id] && progress[l.id].lastOk === true))
     if (currentSet.length == 0) {
-      say((prefix ? prefix + " " : "") + "All mistakes reviewed.", false)
+      say((prefix ? prefix + " " : "") + T.sayAllReviewed, false)
       pendingTimer = setTimeout(backToMenu, 2500)
       return
     }
@@ -357,13 +363,14 @@
     myColor = l.color
     orientation.value = myColor == "w" ? "white" : "black"
     setPosition(INITIAL_FEN, null)
-    const colorName = myColor == "w" ? "White" : "Black"
+    const colorName = T.colorName(myColor)
     playTitle.value = colorName + " " + l.num
-    let intro = (prefix ? prefix + "\t" : "") + colorName + ", line " + l.num + "."
+    updateCarTitle(playTitle.value)
+    let intro = (prefix ? prefix + "\t" : "") + T.lineIntro(colorName, l.num)
     if (myColor == "w") {
       waitingForPlayer = true
-      showText("Your move.")
-      say(intro + "\tYour move.", false)
+      showText(T.yourMove)
+      say(intro + "\t" + T.yourMove, false)
     }
     else {
       // the opponent (White) starts
@@ -387,7 +394,7 @@
     }
     waitingForPlayer = true
     wrongTries = 0
-    showText("Your move.")
+    showText(T.yourMove)
   }
 
   function setPosition(fen, previousFen) {
@@ -413,7 +420,7 @@
     textareaMessage.value = "<b>" + playTitle.value + "</b>" +
         (line && line.chapter ? "<br><small>" + escapeHtml(line.chapter) + "</small>" : "") +
         "<br><br>" + escapeHtml(movesSoFarText() || "—") + "<br><br><b>" + escapeHtml(status) + "</b>" +
-        "<br><br><small>Session: " + sessionClean + " / " + sessionDone + " clean</small>"
+        "<br><br><small>" + T.sessionShow(sessionClean, sessionDone) + "</small>"
   }
 
   function escapeHtml(s) {
@@ -444,12 +451,12 @@
     const heard = buildVerbalSan(played.chessJS, fileWords)
     if (wrongTries >= 3) {
       const v = verbal(expected, fenOfCurrentBoard)
-      showText("The move is " + expected + ". Say it.")
-      say("No.\tThe move is\t" + v + ".\tSay it.", false)
+      showText(T.moveIsShow(expected))
+      say(T.no + ".\t" + T.moveIs + "\t" + v + ".\t" + T.sayIt, false)
     }
     else {
-      showText("Not " + played.san + ". Try again.")
-      say("No,\t" + heard + ".\tTry again.", false)
+      showText(T.notThis(played.san))
+      say(T.no + ",\t" + heard + ".\t" + T.tryAgain, false)
     }
   }
 
@@ -465,8 +472,8 @@
       sessionClean++
     recordResult(progress, line.id, lineClean)
     saveProgress(progress)
-    showText(lineClean ? "Line complete." : "Line complete, with mistakes.")
-    const msg = lineClean ? "Line complete." : "Line complete. It will come back soon."
+    showText(lineClean ? T.lineComplete : T.lineCompleteMistakes)
+    const msg = lineClean ? T.lineComplete : T.lineComesBack
     pendingTimer = setTimeout(() => { pendingTimer = null; nextLine(msg) }, 1800)
   }
 
@@ -485,7 +492,7 @@
           const m = c.move(line.san[i])
           parts.push(buildVerbalSan(m, fileWords))
         }
-        say(parts.length ? parts.join(",\t") : "No moves yet.", false)
+        say(parts.length ? parts.join(",\t") : T.noMovesYet, false)
         break
       }
       case "hint" :
@@ -497,8 +504,8 @@
         if (!waitingForPlayer) break
         lineClean = false
         wrongTries = 3
-        showText("The move is " + line.san[ply] + ". Say it.")
-        say("The move is\t" + verbal(line.san[ply], fenOfCurrentBoard) + ".\tSay it.", false)
+        showText(T.moveIsShow(line.san[ply]))
+        say(T.moveIs + "\t" + verbal(line.san[ply], fenOfCurrentBoard) + ".\t" + T.sayIt, false)
         break
       case "restart" :
         if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
@@ -507,10 +514,10 @@
       case "skip" :
         if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
         waitingForPlayer = false
-        nextLine("Skipped.")
+        nextLine(T.skipped)
         break
       case "score" :
-        say(sessionClean + " of " + sessionDone + " lines without mistakes.", false)
+        say(T.score(sessionClean, sessionDone), false)
         break
       case "board" :
         showBoard.value = !showBoard.value
@@ -531,11 +538,10 @@
   }
 
   function hintFor(san) {
-    if (san.startsWith("O-O-O")) return "Castle, queen side."
-    if (san.startsWith("O-O")) return "Castle."
-    const names = { N : "Knight", B : "Bishop", R : "Rook", Q : "Queen", K : "King" }
-    const piece = names[san[0]] || "Pawn"
-    return piece + " move" + (san.includes("x") ? ", a capture." : ".")
+    if (san.startsWith("O-O-O")) return T.castleLong
+    if (san.startsWith("O-O")) return T.castleShort
+    const piece = T.pieces[san[0]] || T.pieces.P
+    return T.pieceMove(piece, san.includes("x"))
   }
 
   // command words, with or without the word "command" first
@@ -618,34 +624,34 @@
     }
     event.target.value = ""
     if (lines.length == 0) {
-      say("No lines found in that file.", false)
+      say(T.noLinesInFile, false)
       return
     }
     repertoire = saveCustomRepertoire(lines, names.join(", "))
     buildMenu()
-    say("Loaded " + lines.length + " lines.", false)
+    say(T.loadedLines(lines.length), false)
   }
 
   function resetRepertoire() {
     clearCustomRepertoire()
     repertoire = loadRepertoire()
     buildMenu()
-    say("Repertoire removed.", false)
+    say(T.removed, false)
   }
 
   function resetProgressClick() {
     if (!resetProgressArmed) {
       resetProgressArmed = true
-      resetProgressLabel.value = "Tap again to reset"
-      setTimeout(() => { resetProgressArmed = false; resetProgressLabel.value = "Reset progress" }, 4000)
+      resetProgressLabel.value = T.tapAgain
+      setTimeout(() => { resetProgressArmed = false; resetProgressLabel.value = T.resetProgress }, 4000)
       return
     }
     resetProgressArmed = false
-    resetProgressLabel.value = "Reset progress"
+    resetProgressLabel.value = T.resetProgress
     progress = {}
     saveProgress(progress)
     buildMenu()
-    say("Progress reset.", false)
+    say(T.progressReset, false)
   }
 
   // test hook (development only): feed recognised text without a microphone

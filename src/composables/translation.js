@@ -1,5 +1,6 @@
 
 import { getLanguageString } from "@/composables/translationText";
+import { REPERTOIRE_WORDS } from "@/composables/repertoireTranslations";
 
 var languageInUse = "en"
 
@@ -159,6 +160,11 @@ export function setTranslationLanguage(language) {
     else
     englishToForeignMap.set(oneEntry.en,oneEntry[language].toLowerCase())
   }
+
+  // words of the opening trainer
+  for (const oneEntry of REPERTOIRE_WORDS)
+    if (oneEntry[language] != null && !englishToForeignMap.has(oneEntry.en))
+      englishToForeignMap.set(oneEntry.en, oneEntry[language].toLowerCase())
 
   for (var i = 0; i < phraseJson.length; i++) {
     const oneEntry = phraseJson[i]
