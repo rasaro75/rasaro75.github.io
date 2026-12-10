@@ -75,6 +75,7 @@
   import { buildStyleToolbar, buildStyleTopline, availableWidthHeight, buildStyleMiddle,
            calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
   import { trainerText } from '@/composables/repertoireTranslations.js'
+  import { parseSpanishMove, SPANISH_MOVE_WORDS } from '@/composables/spanishMoves.js'
   import { isCarMode, setCarMode, startCarAudio, stopCarAudio, updateCarTitle } from '@/composables/carAudio.js'
   import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
            loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
@@ -84,6 +85,7 @@
 
   const props = defineProps({
     wordsSaid : { type : String, default : "" },
+    wordsSaidNative : { type : String, default : "" },
     wordsSaidTrigger : { type : Number, default : 0 }
   })
   const wordsSaidTrigger = computed({get() {return props.wordsSaidTrigger}})
@@ -107,7 +109,10 @@
   const menuWords = "command white black both mistakes review random order in done mute listen ignore"
   const trainCommandWords = "command repeat moves hint answer restart skip next score stop done mute listen board"
   const wordlistMenu = menuWords
-  const wordlistTrain = buildWordList("computer", connectionStore.getLanguageInUse) + " " + trainCommandWords
+  // in Spanish, moves follow Rafa's own nomenclature (spanishMoves.js)
+  const isSpanish = connectionStore.getLanguageInUse == "es"
+  const wordlistTrain = buildWordList("computer", connectionStore.getLanguageInUse) + " " + trainCommandWords +
+                        (isSpanish ? " " + SPANISH_MOVE_WORDS : "")
   const wordlist = ref(wordlistMenu)
   emit("word-list", wordlist.value)
 
@@ -558,7 +563,7 @@
     return null
   }
 
-  function processWords(text) {
+  function processWords(text, native) {
     if (text == null || text == "")
       return
     const words = text.toLowerCase().split(" ").filter(w => w != "")
@@ -585,7 +590,20 @@
       trainCommand(cmd)
       return
     }
+    if (isSpanish && native) {
+      const sr = parseSpanishMove(native, availableMoves.value.map((m) => m.chessJS))
+      switch (sr[0]) {
+        case "play" : playerMoved(sr[1]); return
+        case "ambiguous" : say(T.ambiguous, false); return
+        case "illegal" : say(T.illegal, false); return
+      }
+      // not in the nomenclature: try Verbal Chess's own words (describe …)
+    }
     const r = parseGameWordsSaid(words.join(" "), true, false, availableMoves, "no")
+    if (isSpanish && native && !["play", "ambiguous", "describe"].includes(r[0])) {
+      say(T.notUnderstood, false)
+      return
+    }
     switch (r[0]) {
       case "play" :
         playerMoved(r[1])
@@ -603,7 +621,7 @@
     playerMoved(arrayIndex)
   }
 
-  watch(wordsSaidTrigger, () => processWords(props.wordsSaid))
+  watch(wordsSaidTrigger, () => processWords(props.wordsSaid, props.wordsSaidNative))
 
   // ---- PGN loading and progress reset (menu)
 

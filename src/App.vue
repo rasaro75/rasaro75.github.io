@@ -41,7 +41,7 @@
                   @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
                   @where-next="whereNext"
                   @string-to-speak="stringToSpeak"
-                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+                  :wordsSaid="wordsSaid" :wordsSaidNative="wordsSaidNative" :wordsSaidTrigger="wordsSaidTrigger">
     </RepertoireTrainView>
   </div>
    <div v-if="showState == SHOW_FRIEND_PLAY" :key="showTrigger">
@@ -528,6 +528,7 @@
   var audioContext = null
   var microphoneIsMuted = false
   const currentWordlist = ref("")
+  const wordsSaidNative = ref("")     // what the recognizer heard, untranslated
   var voskModel = null
   var isInitialized = false  // ← add this flag
 
@@ -1100,7 +1101,11 @@
     // save the word list if need to restart
     currentWordlist.value = wordList
     console.log("***************************  new word list",wordList)
-    const translatedWordlist = translateEnglishWords(wordList,true)
+    // words written "=word" are the device language's own words and go to
+    // the recognizer as they are (the opening trainer's nomenclature)
+    const rawWords = wordList.split(" ").filter((w) => w.startsWith("=")).map((w) => w.slice(1))
+    const englishWords = wordList.split(" ").filter((w) => !w.startsWith("=")).join(" ")
+    const translatedWordlist = [translateEnglishWords(englishWords,true)].concat(rawWords).join(" ").trim()
     console.log("***************************  translated new word list",translatedWordlist)
     if (recognizer != null)
       recognizer.setGrammar(JSON.stringify([translatedWordlist,'[unk]']),recognizerSampleRate())
@@ -1192,6 +1197,7 @@
 
         if (microphoneIsMuted) {
           if (text == "command listen") {
+              wordsSaidNative.value = textNative
               wordsSaid.value = (showState.value == SHOW_RECOGNIZER_DEMO) ? 
                           text + "," + textNative : text
               wordsSaidTrigger.value++
@@ -1200,6 +1206,7 @@
         else
           if (text != "" && text != "[unk]") {
                   //console.log("**********************.  result",text)
+                  wordsSaidNative.value = textNative
                   wordsSaid.value = (showState.value == SHOW_RECOGNIZER_DEMO) ? 
                           text + "," + textNative : text
                   wordsSaidTrigger.value++
@@ -1670,6 +1677,7 @@
   if (import.meta.env.DEV)
     window.__heard = (textNative) => {
       const text = translateForeignWords(textNative)
+      wordsSaidNative.value = textNative
       wordsSaid.value = text
       wordsSaidTrigger.value++
       return text
