@@ -862,6 +862,8 @@
       if (audioContext && recognizerNode) {
         micSourceNode = audioContext.createMediaStreamSource(mediaStream)
         micSourceNode.connect(recognizerNode)
+        attachMicAnalyser()
+        await matchAudioContextToMicrophone()
       }
       else
         await restartVosk()          // no recognizer to reconnect to yet
@@ -915,6 +917,8 @@
       const source = audioContext.createMediaStreamSource(mediaStream);
       source.connect(recognizerProcessor);
       micSourceNode = source
+      attachMicAnalyser()
+      await matchAudioContextToMicrophone()
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate);
 
@@ -1165,6 +1169,8 @@
       const source = audioContext.createMediaStreamSource(mediaStream)
       source.connect(recognizerProcessor)
       micSourceNode = source
+      attachMicAnalyser()
+      await matchAudioContextToMicrophone()
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate)
 
@@ -1682,6 +1688,99 @@
       wordsSaidTrigger.value++
       return text
     }
+
+  // **** Microphone over Bluetooth hands-free (opening trainer's car mode)
+  //
+  // A Bluetooth hands-free microphone runs at 16 or 8 kHz, while the
+  // AudioContext was made at the phone's own rate (usually 48 kHz) before the
+  // microphone was opened. When the two differ, rebuild the audio graph and
+  // the recognizer at the microphone's rate.
+  var micAnalyser = null
+  var micLevelData = null
+  var audioRebuilds = 0
+
+  function attachMicAnalyser() {
+    try {
+      micAnalyser = audioContext.createAnalyser()
+      micAnalyser.fftSize = 1024
+      micLevelData = new Float32Array(micAnalyser.fftSize)
+      micSourceNode.connect(micAnalyser)
+    } catch (e) {
+      micAnalyser = null
+      console.log("mic analyser", e)
+    }
+  }
+
+  function microphoneTrackRate() {
+    if (import.meta.env.DEV && window.__forceMicRate)
+      return window.__forceMicRate
+    try {
+      return mediaStream?.getAudioTracks()[0]?.getSettings()?.sampleRate || null
+    } catch (e) {
+      return null
+    }
+  }
+
+  async function matchAudioContextToMicrophone() {
+    const rate = microphoneTrackRate()
+    if (!rate || !audioContext || !voskModel || !recognizer || rate == audioContext.sampleRate)
+      return
+    console.log("microphone rate differs from the audio context", rate, audioContext.sampleRate)
+    try {
+      try { micSourceNode?.disconnect() } catch (e) { /* already gone */ }
+      try { recognizerNode?.disconnect() } catch (e) { /* already gone */ }
+      try { await audioContext.close() } catch (e) { /* already closed */ }
+      audioContext = new AudioContext({ sampleRate : rate })
+      await audioContext.audioWorklet.addModule('recognizer-processor.js')
+
+      try { recognizer.remove() } catch (e) { /* older recognizer */ }
+      recognizer = new voskModel.KaldiRecognizer(rate, JSON.stringify(["",'[unk]']))
+      recognizer.setWords(true)
+      recognizer.on("result", handleResult)
+
+      const node = new AudioWorkletNode(audioContext, 'recognizer-processor',
+                                        { channelCount: 1, numberOfInputs: 1, numberOfOutputs: 1 })
+      channel = new MessageChannel()
+      voskModel.registerPort(channel.port1)
+      node.port.postMessage({ action: 'init', recognizerId: recognizer.id }, [ channel.port2 ])
+      node.connect(audioContext.destination)
+      recognizerNode = node
+      micSourceNode = audioContext.createMediaStreamSource(mediaStream)
+      micSourceNode.connect(node)
+      attachMicAnalyser()
+      await audioContext.resume()
+      newWordList(currentWordlist.value)
+      audioRebuilds++
+    } catch (e) {
+      console.error("rebuilding audio for the microphone's rate", e)
+    }
+  }
+
+  if (import.meta.env.DEV)
+    window.__matchRate = matchAudioContextToMicrophone
+
+  // read by the opening trainer's microphone check
+  window.__verbalMicInfo = () => {
+    let level = null
+    if (micAnalyser && micLevelData) {
+      micAnalyser.getFloatTimeDomainData(micLevelData)
+      let sum = 0
+      for (const v of micLevelData) sum += v * v
+      level = Math.sqrt(sum / micLevelData.length)
+    }
+    const track = mediaStream?.getAudioTracks()[0]
+    return {
+      device : track?.label || "",
+      trackState : track ? track.readyState + (track.muted ? " muted" : "") : "none",
+      trackRate : microphoneTrackRate(),
+      contextRate : audioContext?.sampleRate || null,
+      contextState : audioContext?.state || "none",
+      released : microphoneReleased,
+      rebuilds : audioRebuilds,
+      level,
+      heard : wordsSaidNative.value,
+    }
+  }
 </script>
 
 <style>

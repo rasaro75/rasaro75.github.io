@@ -82,6 +82,8 @@ const TEXT = {
     removed : "Repertoire removed.",
     progressReset : "Progress reset.",
     carOn : "Car mode on.",
+    micCheck : (on) => "Microphone check: " + (on ? "on" : "off"),
+    micCheckDetail : "Shows the microphone in use, its sample rate and its input level at the bottom of the screen.",
     carOff : "Car mode off.",
   },
   es : {
@@ -146,6 +148,8 @@ const TEXT = {
     removed : "Repertorio quitado.",
     progressReset : "Progreso borrado.",
     carOn : "Modo coche activado.",
+    micCheck : (on) => "Comprobar micrófono: " + (on ? "activado" : "desactivado"),
+    micCheckDetail : "Muestra abajo en la pantalla el micrófono en uso, su frecuencia y el nivel de entrada.",
     carOff : "Modo coche desactivado.",
   }
 }

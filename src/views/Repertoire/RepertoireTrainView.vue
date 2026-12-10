@@ -5,6 +5,8 @@
                @topline-click="toplineClick"/>
       <div :style="styleMiddle">
 
+        <div v-if="micCheck" class="mic-check" :class="{ 'text-dark' : isDark, 'text-light' : !isDark }">{{ micCheckText }}</div>
+
         <!-- choose what to train -->
         <div v-if="showState == SHOW_MENU" class="rep-menu" :class="{ 'text-dark' : isDark, 'text-light' : !isDark }">
           <ion-list>
@@ -129,6 +131,30 @@
   const fileInput = ref(null)
 
   const menuItems = ref([])
+
+  // microphone check: device, rates and input level, shown at the top
+  const micCheck = ref(options.micCheck === true)
+  const micCheckText = ref("")
+  var micCheckTimer = null
+  function setMicCheck(on) {
+    micCheck.value = on
+    options.micCheck = on
+    saveTrainerOptions(options)
+    buildMenu()
+    runMicCheck()
+  }
+  function runMicCheck() {
+    if (micCheckTimer) { clearInterval(micCheckTimer); micCheckTimer = null }
+    if (!micCheck.value) return
+    micCheckTimer = setInterval(() => {
+      const i = window.__verbalMicInfo ? window.__verbalMicInfo() : null
+      if (!i) { micCheckText.value = "—"; return }
+      const bars = i.level == null ? "?" : "▮".repeat(Math.min(20, Math.round(Math.sqrt(i.level) * 40)))
+      micCheckText.value = (i.device || "mic") + " · " + i.trackState + " · " + (i.trackRate || "?") + " Hz / " +
+        (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
+        (i.rebuilds ? " · rebuilt " + i.rebuilds : "") + " · " + bars + (i.heard ? " · «" + i.heard + "»" : "")
+    }, 300)
+  }
   function buildMenu() {
     const lines = repertoire.lines
     const items = []
@@ -141,6 +167,7 @@
     items.push({ key : "mistakes", label : T.reviewMistakes, detail : T.mistakesDetail(all.mistakes) })
     items.push({ key : "order", label : options.order == "random" ? T.orderRandom : T.orderSequence, detail : T.orderDetail })
     items.push({ key : "car", label : T.carMode(isCarMode()), detail : T.carModeDetail })
+    items.push({ key : "mic", label : T.micCheck(micCheck.value), detail : T.micCheckDetail })
     menuItems.value = items
     hasCustom.value = repertoire.custom
     repertoireSourceText.value = repertoire.custom ? T.loaded(repertoire.name, lines.length) : T.noRepertoire
@@ -273,9 +300,10 @@
   watch(() => windowSizeStore.getWindowSize, () => updateWidthHeights())
   onMounted(() => {
     updateWidthHeights()
+    runMicCheck()
     say(repertoire.lines.length ? T.sayWelcome : T.sayWelcomeEmpty, false)
   })
-  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer); stopCarAudio() })
+  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer); if (micCheckTimer) clearInterval(micCheckTimer); stopCarAudio() })
 
   // ---- menu actions
 
@@ -286,6 +314,9 @@
         break
       case "order" :
         setOrder(options.order == "random" ? "sequence" : "random")
+        break
+      case "mic" :
+        setMicCheck(!micCheck.value)
         break
       case "car" :
         setCarMode(!isCarMode())
@@ -677,6 +708,16 @@
 </script>
 
 <style scoped>
+.mic-check {
+  position: absolute;
+  bottom: 0px;
+  left: 0px;
+  right: 0px;
+  z-index: 10;
+  font-size: 13px;
+  padding: 4px 8px;
+  background: rgba(127,127,127,0.25);
+}
 .rep-menu {
   height: 100%;
   overflow-y: auto;
