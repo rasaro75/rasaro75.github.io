@@ -787,6 +787,8 @@
   // Car mode (opening trainer): with a Bluetooth hands-free, releasing the
   // microphone switches the car between its call and music modes, and the car
   // then starts other media apps. So in car mode the microphone stays open.
+  const SPEECH_DELAY_AFTER_SWITCH_MS = 400
+
   function releaseMicForSpeech() {
     return RELEASE_MIC_FOR_SPEECH && !isCarMode()
   }
@@ -794,12 +796,14 @@
   function startSpeechOnApple() {
     phrasesSpeaking++
     if (releaseMicForSpeech())
-      pauseMicrophoneForSpeech()
+      return pauseMicrophoneForSpeech()
+    return false
   }
 
+  // true when it switched the audio session, which takes iOS a moment
   function pauseMicrophoneForSpeech() {
     if (microphoneReleased || mediaStream == null)
-      return
+      return false
     microphoneReleased = true
     if (micSourceNode)
       micSourceNode.disconnect()
@@ -807,6 +811,7 @@
     mediaStream.getTracks().forEach((track) => track.stop())
     mediaStream = null
     setAudioSessionType('playback')
+    return true
   }
 
   function speechFinished() {
@@ -870,8 +875,11 @@
   // released for it and reopened afterwards.
   function speakDeviceVoice(text, lang, name, forOpponent) {
     if (IS_APPLE_MOBILE) {
-      startSpeechOnApple()
-      speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished)
+      // after switching the audio session (or Bluetooth mode), wait a moment
+      // so the first word is not cut off while the speaker comes on
+      const switched = startSpeechOnApple()
+      const delay = switched ? SPEECH_DELAY_AFTER_SWITCH_MS : 0
+      setTimeout(() => speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished), delay)
     }
     else
       speakWithDeviceVoice(text, lang, name, forOpponent)

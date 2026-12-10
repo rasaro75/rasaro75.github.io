@@ -366,28 +366,28 @@
     const colorName = T.colorName(myColor)
     playTitle.value = colorName + " " + l.num
     updateCarTitle(playTitle.value)
-    let intro = (prefix ? prefix + "\t" : "") + T.lineIntro(colorName, l.num)
+    // spoken: nothing about the line itself; "Next line." between lines,
+    // then "Your move." with White, or White's first move with Black
+    const intro = prefix ? prefix + " " : ""
     if (myColor == "w") {
       waitingForPlayer = true
       showText(T.yourMove)
-      say(intro + "\t" + T.yourMove, false)
+      say(intro + T.yourMove, false)
     }
     else {
       // the opponent (White) starts
       const san = line.san[0]
-      const v = verbal(san, fenOfCurrentBoard)
-      say(intro, false)
-      playOpponentMove(san, v)
+      playOpponentMove(san, verbal(san, fenOfCurrentBoard), intro)
     }
   }
 
-  function playOpponentMove(san, verbalMove) {
+  function playOpponentMove(san, verbalMove, intro) {
     chess.load(fenOfCurrentBoard)
     const m = chess.move(san)
     const before = fenOfCurrentBoard
     ply++
     setPosition(m.after, before)
-    say(verbalMove, true)
+    say((intro || "") + verbalMove, true)
     if (ply >= line.san.length) {
       lineFinished()
       return
@@ -473,8 +473,7 @@
     recordResult(progress, line.id, lineClean)
     saveProgress(progress)
     showText(lineClean ? T.lineComplete : T.lineCompleteMistakes)
-    const msg = lineClean ? T.lineComplete : T.lineComesBack
-    pendingTimer = setTimeout(() => { pendingTimer = null; nextLine(msg) }, 1800)
+    pendingTimer = setTimeout(() => { pendingTimer = null; nextLine(T.nextLine) }, 1200)
   }
 
   // ---- commands
@@ -514,7 +513,7 @@
       case "skip" :
         if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
         waitingForPlayer = false
-        nextLine(T.skipped)
+        nextLine(T.nextLine)
         break
       case "score" :
         say(T.score(sessionClean, sessionDone), false)
