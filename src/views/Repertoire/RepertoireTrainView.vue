@@ -153,7 +153,8 @@
       micCheckText.value = (i.device || "mic") + " · " + i.trackState + " · " + (i.trackRate || "?") + " Hz / " +
         (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
         (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
-        (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") + " · " + bars + (i.heard ? " · «" + i.heard + "»" : "")
+        (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") +
+        (i.micReopens ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · v3" + (i.heard ? " · «" + i.heard + "»" : "")
     }, 300)
   }
   function buildMenu() {

@@ -1769,9 +1769,39 @@
   var resumeTries = 0
   var lastResumeResult = ""
   var stuckSince = 0
+  var mutedSince = 0
+  var micReopens = 0
+  var lastReopenResult = ""
   setInterval(async () => {
     if (!audioContext || !recognizer || microphoneReleased || phrasesSpeaking > 0)
       return
+    // a microphone track that iOS keeps muted (or ended) delivers no sound:
+    // after a few seconds, open the microphone again
+    const track = mediaStream?.getAudioTracks()[0]
+    if (track && (track.muted || track.readyState != "live")) {
+      if (mutedSince == 0)
+        mutedSince = Date.now()
+      else if (Date.now() - mutedSince > 2500) {
+        mutedSince = 0
+        micReopens++
+        console.log("microphone muted, reopening")
+        try {
+          if (micSourceNode)
+            micSourceNode.disconnect()
+          micSourceNode = null
+          mediaStream.getTracks().forEach((t) => t.stop())
+          mediaStream = null
+          microphoneReleased = true
+          await reopenMicrophoneAfterSpeech()
+          lastReopenResult = mediaStream?.getAudioTracks()[0]?.muted ? "muted" : "ok"
+        } catch (e) {
+          lastReopenResult = "error " + (e?.message || e)
+        }
+        return
+      }
+    }
+    else
+      mutedSince = 0
     if (audioContext.state == "running") {
       stuckSince = 0
       return
@@ -1826,6 +1856,8 @@
       rebuilds : audioRebuilds,
       resumeTries,
       resumeResult : lastResumeResult,
+      micReopens,
+      reopenResult : lastReopenResult,
       level,
       heard : wordsSaidNative.value,
     }
