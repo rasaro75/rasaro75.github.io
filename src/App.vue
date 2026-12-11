@@ -1721,11 +1721,13 @@
     }
   }
 
-  async function matchAudioContextToMicrophone() {
-    const rate = microphoneTrackRate()
-    if (!rate || !audioContext || !voskModel || !recognizer || rate == audioContext.sampleRate)
+  async function matchAudioContextToMicrophone(force) {
+    const rate = microphoneTrackRate() || audioContext?.sampleRate
+    if (!rate || !audioContext || !voskModel || !recognizer || !mediaStream)
       return
-    console.log("microphone rate differs from the audio context", rate, audioContext.sampleRate)
+    if (!force && rate == audioContext.sampleRate)
+      return
+    console.log("rebuilding the audio context", rate, audioContext.sampleRate, force ? "(stuck)" : "")
     try {
       try { micSourceNode?.disconnect() } catch (e) { /* already gone */ }
       try { recognizerNode?.disconnect() } catch (e) { /* already gone */ }
@@ -1756,8 +1758,53 @@
     }
   }
 
-  if (import.meta.env.DEV)
+  if (import.meta.env.DEV) {
     window.__matchRate = matchAudioContextToMicrophone
+    window.__suspendAudio = () => audioContext.suspend()
+  }
+
+  // iOS may leave the AudioContext suspended (for instance after speaking
+  // over a Bluetooth hands-free), and then nothing reaches the recognizer.
+  // Every second: resume it; if it stays suspended, rebuild it.
+  var resumeTries = 0
+  var lastResumeResult = ""
+  var stuckSince = 0
+  setInterval(async () => {
+    if (!audioContext || !recognizer || microphoneReleased || phrasesSpeaking > 0)
+      return
+    if (audioContext.state == "running") {
+      stuckSince = 0
+      return
+    }
+    resumeTries++
+    if (stuckSince == 0)
+      stuckSince = Date.now()
+    try {
+      await Promise.race([audioContext.resume(),
+                          new Promise((resolve, reject) => setTimeout(() => reject(new Error("timeout")), 800))])
+      lastResumeResult = audioContext.state
+    } catch (e) {
+      lastResumeResult = "error " + (e?.message || e)
+    }
+    if (audioContext.state != "running" && Date.now() - stuckSince > 3000) {
+      stuckSince = Date.now()
+      try {
+        // a fresh microphone stream, then a fresh audio graph
+        mediaStream?.getTracks().forEach((t) => t.stop())
+        mediaStream = await openMicrophone()
+        await matchAudioContextToMicrophone(true)
+        lastResumeResult = "rebuilt " + audioContext.state
+      } catch (e) {
+        lastResumeResult = "rebuild error " + (e?.message || e)
+      }
+    }
+  }, 1000)
+
+  // any tap on the screen also resumes the audio (browsers allow it then)
+  document.addEventListener("touchend", () => {
+    if (audioContext && audioContext.state != "running")
+      audioContext.resume().catch(() => {})
+  }, { passive : true })
 
   // read by the opening trainer's microphone check
   window.__verbalMicInfo = () => {
@@ -1777,6 +1824,8 @@
       contextState : audioContext?.state || "none",
       released : microphoneReleased,
       rebuilds : audioRebuilds,
+      resumeTries,
+      resumeResult : lastResumeResult,
       level,
       heard : wordsSaidNative.value,
     }

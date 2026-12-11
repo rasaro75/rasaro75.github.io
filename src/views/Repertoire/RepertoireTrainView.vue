@@ -149,10 +149,11 @@
     micCheckTimer = setInterval(() => {
       const i = window.__verbalMicInfo ? window.__verbalMicInfo() : null
       if (!i) { micCheckText.value = "—"; return }
-      const bars = i.level == null ? "?" : "▮".repeat(Math.min(20, Math.round(Math.sqrt(i.level) * 40)))
+      const bars = i.level == null ? "nivel ?" : "nivel " + i.level.toFixed(3) + " " + "▮".repeat(Math.min(20, Math.round(Math.sqrt(i.level) * 40)))
       micCheckText.value = (i.device || "mic") + " · " + i.trackState + " · " + (i.trackRate || "?") + " Hz / " +
         (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
-        (i.rebuilds ? " · rebuilt " + i.rebuilds : "") + " · " + bars + (i.heard ? " · «" + i.heard + "»" : "")
+        (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
+        (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") + " · " + bars + (i.heard ? " · «" + i.heard + "»" : "")
     }, 300)
   }
   function buildMenu() {
