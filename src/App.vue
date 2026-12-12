@@ -869,7 +869,8 @@
         await restartVosk()          // no recognizer to reconnect to yet
     } catch (error) {
       console.error("reopen microphone after speech", error)
-      microphoneReleased = true      // try again after the next phrase
+      lastReopenResult = "error " + (error?.name || "") + " " + (error?.message || error)
+      microphoneReleased = true      // tried again shortly (see the check below)
     }
   }
 
@@ -1772,9 +1773,26 @@
   var mutedSince = 0
   var micReopens = 0
   var lastReopenResult = ""
+  var releasedSince = 0
   setInterval(async () => {
-    if (!audioContext || !recognizer || microphoneReleased || phrasesSpeaking > 0)
+    if (!audioContext || !recognizer || phrasesSpeaking > 0 || speechSynthesis.speaking) {
+      releasedSince = 0
       return
+    }
+    // released for speech and not reopened (opening it failed): try again
+    if (microphoneReleased) {
+      if (releasedSince == 0)
+        releasedSince = Date.now()
+      else if (Date.now() - releasedSince > 3000) {
+        releasedSince = 0
+        micReopens++
+        await reopenMicrophoneAfterSpeech()
+        if (!microphoneReleased)
+          lastReopenResult = mediaStream?.getAudioTracks()[0]?.muted ? "muted" : "ok"
+      }
+      return
+    }
+    releasedSince = 0
     // a microphone track that iOS keeps muted (or ended) delivers no sound:
     // after a few seconds, open the microphone again
     const track = mediaStream?.getAudioTracks()[0]

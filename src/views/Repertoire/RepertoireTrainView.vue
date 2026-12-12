@@ -154,7 +154,7 @@
         (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
         (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
         (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") +
-        (i.micReopens ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · v3" + (i.heard ? " · «" + i.heard + "»" : "")
+        ((i.micReopens || i.reopenResult) ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · v4" + (i.heard ? " · «" + i.heard + "»" : "")
     }, 300)
   }
   function buildMenu() {
@@ -359,7 +359,8 @@
     wordlist.value = wordlistTrain
     emit("word-list", wordlist.value)
     updateWidthHeights()
-    startCarAudio(T.title, { next : () => processWords("command skip"), previous : () => processWords("command repeat") })
+    // (the silent "Now Playing" sound made the car switch to music mode,
+    // with no microphone and no voice, so it is no longer started)
     nextLine(null)
   }
 
