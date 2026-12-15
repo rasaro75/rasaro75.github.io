@@ -12,6 +12,20 @@ class RecognizerAudioProcessor extends AudioWorkletProcessor {
         this.port.onmessage = this._processMessage.bind(this);
         this._position = 0;      // where the next output sample falls, in input samples after _last
         this._last = 0;          // the last input sample of the block before
+        this._envelope = 0;      // recent peak level, for the hands-free gain below
+    }
+
+    // A Bluetooth hands-free microphone is often quiet: raise the level towards a
+    // steady peak (at most 4 times), following the voice's recent peaks.
+    _handsFreeGain(data) {
+        let peak = 0;
+        for (let i = 0; i < data.length; i++)
+            peak = Math.max(peak, Math.abs(data[i]));
+        this._envelope = Math.max(peak, this._envelope * 0.995);
+        const gain = Math.min(4, Math.max(1, 0.5 / Math.max(this._envelope, 1e-4)));
+        if (gain == 1)
+            return data;
+        return data.map((v) => Math.max(-1, Math.min(1, v * gain)));
     }
 
     // data at sampleRate (below LOWEST_RATE) -> samples at LOWEST_RATE, continuing
@@ -46,7 +60,7 @@ class RecognizerAudioProcessor extends AudioWorkletProcessor {
         if (this._recognizerPort && data) {
             const raise = sampleRate < LOWEST_RATE;
             if (raise)
-                data = this._raiseRate(data);
+                data = this._handsFreeGain(this._raiseRate(data));
             // AudioBuffer samples are represented as floating point numbers between -1.0 and 1.0 whilst
             // Kaldi expects them to be between -32768 and 32767 (the range of a signed int16)
             const audioArray = data.map((value) => value * 0x8000);

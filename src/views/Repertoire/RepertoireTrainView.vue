@@ -155,7 +155,7 @@
         (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
         (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") +
         ((i.micReopens || i.reopenResult) ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · habla " + i.phrases + (i.speaking ? "*" : "") +
-        (i.speechEndsMissed ? " · fin perdido " + i.speechEndsMissed : "") + " · coche " + (i.carMode ? "sí" : "no") + " · v6" + (i.heard ? " · «" + i.heard + "»" : "")
+        (i.speechEndsMissed ? " · fin perdido " + i.speechEndsMissed : "") + " · coche " + (i.carMode ? "sí" : "no") + " · v7" + (i.heard ? " · «" + i.heard + "»" : "")
     }, 300)
   }
   function buildMenu() {
