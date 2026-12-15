@@ -1774,7 +1774,24 @@
   var micReopens = 0
   var lastReopenResult = ""
   var releasedSince = 0
+  var quietSince = 0
+  var speechEndsMissed = 0
   setInterval(async () => {
+    // a phrase whose end iOS never reported (seen over Bluetooth) would keep
+    // the microphone closed for ever: after 2 s of silence, count it as ended
+    if (phrasesSpeaking > 0 && !speechSynthesis.speaking) {
+      if (quietSince == 0)
+        quietSince = Date.now()
+      else if (Date.now() - quietSince > 2000) {
+        quietSince = 0
+        speechEndsMissed++
+        phrasesSpeaking = 1
+        speechFinished()
+        return
+      }
+    }
+    else
+      quietSince = 0
     if (!audioContext || !recognizer || phrasesSpeaking > 0 || speechSynthesis.speaking) {
       releasedSince = 0
       return
@@ -1876,6 +1893,10 @@
       resumeResult : lastResumeResult,
       micReopens,
       reopenResult : lastReopenResult,
+      phrases : phrasesSpeaking,
+      speaking : speechSynthesis.speaking,
+      speechEndsMissed,
+      carMode : isCarMode(),
       level,
       heard : wordsSaidNative.value,
     }

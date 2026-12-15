@@ -154,7 +154,8 @@
         (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
         (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
         (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") +
-        ((i.micReopens || i.reopenResult) ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · v4" + (i.heard ? " · «" + i.heard + "»" : "")
+        ((i.micReopens || i.reopenResult) ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · habla " + i.phrases + (i.speaking ? "*" : "") +
+        (i.speechEndsMissed ? " · fin perdido " + i.speechEndsMissed : "") + " · coche " + (i.carMode ? "sí" : "no") + " · v5" + (i.heard ? " · «" + i.heard + "»" : "")
     }, 300)
   }
   function buildMenu() {
