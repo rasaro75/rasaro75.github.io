@@ -519,7 +519,9 @@
   // (often 44100, sometimes lower over Bluetooth). A fixed 48000 made Vosk hear 44.1 kHz
   // audio as slowed down, which hurt recognition.
   function recognizerSampleRate() {
-    return audioContext?.sampleRate || 48000
+    // below 16 kHz (a Bluetooth hands-free microphone) recognizer-processor.js
+    // raises the audio to 16 kHz, so the recognizer is made for that
+    return Math.max(audioContext?.sampleRate || 48000, 16000)
   }
   var mediaStream = null
   var recognizerNode = null          // Vosk's AudioWorkletNode, kept across microphone reopenings
@@ -1737,7 +1739,7 @@
       await audioContext.audioWorklet.addModule('recognizer-processor.js')
 
       try { recognizer.remove() } catch (e) { /* older recognizer */ }
-      recognizer = new voskModel.KaldiRecognizer(rate, JSON.stringify(["",'[unk]']))
+      recognizer = new voskModel.KaldiRecognizer(recognizerSampleRate(), JSON.stringify(["",'[unk]']))
       recognizer.setWords(true)
       recognizer.on("result", handleResult)
 
