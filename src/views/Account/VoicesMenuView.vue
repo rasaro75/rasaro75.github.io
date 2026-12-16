@@ -11,10 +11,30 @@
 
       </div>
 
+      <div v-if="showState == SHOW_USEVOICE">
+        <SingleOption :displayArray="useVoiceOptionArray"
+                        :descriptionHeading="useVoiceOptionHeading"
+                        :initialSelected="useVoiceOptionSelected"
+                        :wordsSpoken="useVoiceOptionWordsSpoken"
+                        :wordsSpokenTrigger="useVoiceOptionWordsSpokenTrigger"
+                        @item-selected="useVoiceOptionClick"
+                        @toolbar-click="useVoiceOptionToolbarClick" />
+      </div>
+
       <div v-show="showState == SHOW_MENU">
         <TopLine :style="styleTopline" :title="topLineTitle" :microphoneIsMuted="microphoneIsMuted" @topline-click="toplineClick"/>
-        <ion-list id="voice-menu-list" :style="styleMiddle">
+        <!-- voice off: the options as tiles, each with its value; voice on: the list -->
+        <MenuTiles remember="voices" v-if="!voiceOn" id="voice-menu-list" :style="styleMiddle" :split="false" :items="voiceTiles"
+                   @pick="voiceTilePicked" />
+        <ion-list v-else id="voice-menu-list" :style="styleMiddle">
        
+          <ion-item>
+            <ion-label @click="doUseVoice()">
+              {{ translatePhrase("Use Voice") }}
+              <div class="indent">{{ useVoiceString }}</div>
+            </ion-label>
+          </ion-item>
+
           <ion-item>
             <ion-label @click="onClick('/selectlanguage')">
               {{ translateEnglishWords("Language") }}
@@ -22,18 +42,21 @@
             </ion-label>
           </ion-item>
 
-          <ion-item>
+          <!-- touch only: shown, but greyed out -->
+          <ion-item :disabled="!voiceOn">
             <ion-label @click="onClick('/selectvoices')">
               {{ translateEnglishWords("Speaking Voices") }}
-              <div class="indent">{{ translateEnglishWords("Player") }} : {{ playerVoiceName }} - {{ playerVoiceLang }}</div>
-              <div class="indent">{{ translateEnglishWords("Opponent") }} : {{ opponentVoiceName }} - {{ opponentVoiceLang }}</div>
+              <div class="indent">{{ translateEnglishWords("Player") }} : {{ playerVoiceName }}{{ playerVoiceLang ? ' - ' + playerVoiceLang : '' }}</div>
+              <div class="indent">{{ translateEnglishWords("Opponent") }} : {{ opponentVoiceName }}{{ opponentVoiceLang ? ' - ' + opponentVoiceLang : '' }}</div>
+              <div v-if="!voiceOn" class="indent">{{ turnOnVoice }}</div>
             </ion-label>
           </ion-item>
 
-          <ion-item>
+          <ion-item :disabled="!voiceOn">
             <ion-label @click="onClick('/recognizerdemo')">
               {{ translateEnglishWords("Speech Recognizer Practice") }}
               <div class="indent">{{ translatePhrase("Learn what the speech recognizer hears") }}</div>
+              <div v-if="!voiceOn" class="indent">{{ turnOnVoice }}</div>
             </ion-label>
           </ion-item>
 
@@ -65,6 +88,9 @@
     calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
 
   import ExplainTour from '@/components/ExplainTour.vue'
+  import SingleOption from '@/components/SingleOption.vue'
+  import MenuTiles from '@/components/MenuTiles.vue'
+  import { buildWordListFromChoiceList } from '@/composables/wordlistSupport.js'
 
   const emit = defineEmits(['where-next','word-list','mic-is-muted'])
 
@@ -98,14 +124,62 @@
 
   const topLineTitle = ref(translateEnglishWords("Language & Voices Menu"))
 
-  const wordlistMenu = "command scroll up down done explain ignore voice voices speaking language languages speech recognizer mute listen";
+  const wordlistMenu = "command scroll up down done explain ignore use voice voices speaking language languages speech recognizer mute listen";
   
   var wordlist = wordlistMenu
   emit("word-list",wordlist)
 
   const SHOW_MENU = 0
   const SHOW_EXPLAINTOUR = 1
+  const SHOW_USEVOICE = 2
   const showState = ref(SHOW_MENU)
+
+  // Use Voice: "No" is touch only, like ChessVis - no speech model, no
+  // microphone, nothing said. The app restarts to change it (the speech model
+  // loads, or is let go, as it starts). Speaking Voices and Speech Recognizer
+  // Practice are greyed out without it.
+  const voiceOn = connectionStore.getUseVoice != "no"
+  const turnOnVoice = translatePhrase("Turn on Use Voice to use this")
+  const useVoiceOptionHeading = translatePhrase("Use Voice")
+  const useVoiceOptionArray = ref([
+      { index : 0, name : translatePhrase("Yes - speech recognition and speaking"), id : "yes", radio : "yes", words : "yes" },
+      { index : 1, name : translatePhrase("No - touch only, like ChessVis"), id : "no", radio : "no", words : "no" } ])
+  const useVoiceOptionSelected = ref(connectionStore.getUseVoice)
+  const useVoiceOptionWordsSpoken = ref("")
+  const useVoiceOptionWordsSpokenTrigger = ref(0)
+  const useVoiceString = ref(useVoiceOptionArray.value[voiceOn ? 0 : 1].name)
+  const useVoiceWords = buildWordListFromChoiceList(["yes", "no"])
+  function doUseVoice() {
+    wordlist = useVoiceWords
+    emit("word-list",wordlist)
+    showState.value = SHOW_USEVOICE
+  }
+  function useVoiceOptionClick(selected) {
+    const oneValue = useVoiceOptionArray.value[selected]
+    if (oneValue.radio == connectionStore.getUseVoice)
+      return
+    connectionStore.setUseVoice(oneValue.radio)
+    useVoiceOptionSelected.value = oneValue.radio
+    useVoiceString.value = oneValue.name
+    // restart, straight into the app, with the speech model loaded or not
+    connectionStore.setStartOnLandingPage("no")
+    setTimeout(() => location.reload(), 300)
+  }
+  function useVoiceOptionToolbarClick(selected) {
+    switch (selected) {
+      case "mute" :
+      case "listen" :
+        microphoneIsMuted.value = (selected == "mute")
+        emit("mic-is-muted",microphoneIsMuted.value)
+        connectionStore.setMicrophoneIsMuted(microphoneIsMuted.value)
+        break
+      case "done" :
+        showState.value = SHOW_MENU
+        wordlist = wordlistMenu
+        emit("word-list",wordlist)
+        break
+    }
+  }
 
   const TOOLBAR_EXPLAIN = 0
 
@@ -139,14 +213,38 @@
   }
 
   const playerVoiceName = ref( connectionStore.getPlayerMp3Name )
+
+  // as tiles (voice off): each option with its value; the voice ones greyed out, as in the list
+  const voiceTiles = computed(() => [
+    { label : translatePhrase("Use Voice"), sub : useVoiceString.value },
+    { label : translateEnglishWords("Language"), sub : languageString.value },
+    { label : translateEnglishWords("Speaking Voices"), sub : turnOnVoice, disabled : !voiceOn },
+    { label : translateEnglishWords("Speech Recognizer Practice"), sub : turnOnVoice, disabled : !voiceOn },
+  ])
+  function voiceTilePicked(i) {
+    if (i == 0) doUseVoice()
+    else if (i == 1) onClick('/selectlanguage')
+    else if (i == 2) onClick('/selectvoices')
+    else onClick('/recognizerdemo')
+  }
   const playerVoiceLang = ref( connectionStore.getPlayerMp3Lang )
   const playerVoiceVendor = ref( connectionStore.getPlayerMp3Vendor)
   const opponentVoiceName = ref( connectionStore.getOpponentMp3Name )
   const opponentVoiceLang = ref( connectionStore.getOpponentMp3Lang )
   const opponentVoiceVendor = ref( connectionStore.getOpponentMp3Vendor)
 
-  const playerEntry = findMp3Entry(playerVoiceVendor.value,playerVoiceLang.value,playerVoiceName.value)
-  const opponentEntry = findMp3Entry(opponentVoiceVendor.value,opponentVoiceLang.value,opponentVoiceName.value)
+  // the voices that speak: the cloud voices, or the system voices (the device's own),
+  // as chosen in Select Voices
+  const cloudOn = connectionStore.getSpeechSource == "cloud"
+  if (!cloudOn) {
+    const defaultName = translatePhrase("Default")
+    playerVoiceName.value = connectionStore.getSystemPlayerName || defaultName
+    playerVoiceLang.value = connectionStore.getSystemPlayerLang
+    opponentVoiceName.value = connectionStore.getSystemOpponentName || defaultName
+    opponentVoiceLang.value = connectionStore.getSystemOpponentLang
+  }
+  const playerEntry = cloudOn ? findMp3Entry(playerVoiceVendor.value,playerVoiceLang.value,playerVoiceName.value) : null
+  const opponentEntry = cloudOn ? findMp3Entry(opponentVoiceVendor.value,opponentVoiceLang.value,opponentVoiceName.value) : null
   console.log("ENTRYS ",playerEntry,opponentEntry)
   if (playerEntry != null) {
     playerVoiceName.value = playerEntry.displayName
@@ -244,6 +342,11 @@
     var returnArray = parseWordsSaid(text,parseCommands)
     //console.log("command found",returnArray)
 
+    if (showState.value == SHOW_USEVOICE) {
+      useVoiceOptionWordsSpoken.value = text
+      useVoiceOptionWordsSpokenTrigger.value++
+      return
+    }
     if (showState.value == SHOW_EXPLAINTOUR) {
       //console.log("*** words for explain tour",text)
       explainTourWordsSpoken.value = text
@@ -278,6 +381,9 @@
         break
       case "voices" :
         emit("where-next","/selectvoices")
+        break
+      case "usevoice" :
+        doUseVoice()
         break
     }
   }
@@ -315,6 +421,8 @@
         }
         if (currentWord == "speech" || currentWord == "recognizer")
           return ["recognizer",""]
+        if (currentWord == "use" && nextWord == "voice")
+            return ["usevoice",""]
         if (currentWord == "voice" || currentWord == "voices" || currentWord == "speaking") {
             return ["voices",""]
         }

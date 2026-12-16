@@ -1,0 +1,154 @@
+// What follows the user between devices, and how a change from another device
+// is applied here. The change log itself is in userData.js.
+//
+// Follows the user: puzzle settings, ratings, favorites, do-overs and history;
+// Visualization runs and settings; opening explorer settings, repertoires and
+// their drill schedules, drill and practice attempts;
+// played games; what was pulled from ChessVis; board, play and language
+// options; the Lichess sign-in. Stays on each device: the ChessVis sign-in; voices (each device has
+// its own), the server sign-in, screen layout, open games and tours.
+
+import { mergeSyncedGame, mergePulled, seedMyGames } from '@/composables/userGames.js'
+import { onSet, onAdd, onSeed, logSet, logAdd, seedOnce } from '@/composables/userData.js'
+import { savePuzzleSettings, saveRating, saveFavorites, loadDoOver, savedPuzzleData,
+         addHistory, allHistory, historyKey } from '@/composables/puzzleData.js'
+import { saveSettings, insertRun, savedProgress } from '@/composables/visualizationProgress.js'
+import { mergeGame, savedGames } from '@/composables/localGame.js'
+import { saveExplorerSettings } from '@/composables/explorerSettings.js'
+import { loadRepertoires, storeRepertoire, loadMoves, storePosition, setCurrent, currentId } from '@/composables/repertoireData.js'
+import { loadSchedule, storeLine } from '@/composables/drillData.js'
+import { loadAttempts, mergeAttempt } from '@/composables/attemptsData.js'
+import { storePulled, storeThrough } from '@/composables/chessvisImport.js'
+
+// localStorage keys logged as "option.<key>" / "secret.<key>" (connectionStore.js)
+export const SYNCED_OPTIONS = ["engineOptions", "lichessOptions", "friendOptions", "languageInUse",
+  "languageIncludingSystem", "dark", "pieceStyle", "boardColors", "coordinateLocation", "fileWords"]
+export const SYNCED_SECRETS = ["lichessAccessToken", "lichessUserid"]
+
+function storeItem(key, value) {
+  try {
+    if (value == null)
+      localStorage.removeItem(key)
+    else
+      localStorage.setItem(key, value)
+  } catch (e) {}
+}
+
+// ---- applying
+
+onSet("option.", (key, value) => { if (SYNCED_OPTIONS.includes(key)) storeItem(key, value) })
+onSet("secret.", (key, value) => { if (SYNCED_SECRETS.includes(key)) storeItem(key, value) })
+
+onSet("puzzle.settings.", (exercise, settings) => { if (settings) savePuzzleSettings(exercise, settings) })
+onSet("puzzle.rating.", (exercise, rating) => { if (rating) saveRating(exercise, rating) })
+onSet("puzzle.favorites", (rest, favorites) => saveFavorites(Array.isArray(favorites) ? favorites : []))
+onSet("puzzle.doover.", (id, puzzle) => {
+  // written straight to the list: saveDoOver would log it again
+  const list = loadDoOver().filter((p) => p.id != id)
+  if (puzzle)
+    list.push(puzzle)
+  const all = savedPuzzleData()
+  all.doOver = list
+  storeItem("puzzleSettings", JSON.stringify(all))
+})
+onAdd("puzzles", (id, entry) => { if (entry) addHistory(entry) })
+
+onSet("vis.settings.", (exercise, values) => { if (values) saveSettings(exercise, values) })
+for (const exercise of ["guarding", "static", "moves"])
+  onAdd("vis." + exercise, (id, run) => { if (run) insertRun(exercise, run) })
+
+onAdd("games", (id, game) => mergeGame(game))
+
+onSet("explorer.settings", (rest, settings) => { if (settings) saveExplorerSettings(settings, false) })
+
+// "repertoire.<id>.info": a repertoire's name, colour, band, ... (null: deleted)
+// "repertoire.<id>.pos.<position>": the repertoire's moves in a position (null: none)
+onSet("repertoire.", (rest, value) => {
+  if (rest == "current") {            // the manager's highlighted repertoire
+    setCurrent(value, false)
+    return
+  }
+  const [id, part] = rest.split(".", 2)
+  if (id && part == "info")
+    storeRepertoire(id, value, false)
+  else if (id && part == "pos")
+    storePosition(id, rest.slice(id.length + ".pos.".length), value, false)
+})
+
+// "chessvis.pulled.<key>": the version of a ChessVis repertoire last pulled (chessvisImport.js)
+onSet("chessvis.pulled.", (key, version) => storePulled(key, version, false))
+// "chessvis.through.<part>": how far puzzles, games and Visualization have been pulled
+onSet("chessvis.through.", (part, time) => storeThrough(part, time, false))
+
+// each drill line and practice game played (attemptsData.js)
+onAdd("drillAttempts", (id, entry) => mergeAttempt("drillAttempts", entry))
+onAdd("practiceAttempts", (id, entry) => mergeAttempt("practiceAttempts", entry))
+
+// "drill.<id>.<line>": when a repertoire's line is next due in the daily drill
+onSet("drill.", (rest, value) => {
+  const at = rest.indexOf(".")
+  if (at > 0)
+    storeLine(rest.slice(0, at), rest.slice(at + 1), value, false)
+})
+
+// "myGames": the player's own games, once scored (userGames.js);
+// "mygames.pulled.<site>": how far each site has been pulled
+onAdd("myGames", (id, game) => { mergeSyncedGame(id, game) })
+onSet("mygames.pulled.", (site, value) => { mergePulled(site, value) })
+
+// ---- the first time: what's already on this device goes into the log
+
+onSeed(async () => {
+  await seedMyGames()
+  for (const key of SYNCED_OPTIONS)
+    if (localStorage.getItem(key) != null)
+      logSet("option." + key, localStorage.getItem(key))
+  for (const key of SYNCED_SECRETS)
+    if (localStorage.getItem(key) != null)
+      logSet("secret." + key, localStorage.getItem(key))
+
+  const puzzle = savedPuzzleData()
+  for (const [exercise, settings] of Object.entries(puzzle.settings || {}))
+    logSet("puzzle.settings." + exercise, settings)
+  for (const [exercise, rating] of Object.entries(puzzle.ratings || {}))
+    logSet("puzzle.rating." + exercise, rating)
+  if (puzzle.favorites)
+    logSet("puzzle.favorites", puzzle.favorites)
+  for (const p of puzzle.doOver || [])
+    logSet("puzzle.doover." + p.id, p)
+  for (const entry of await allHistory())
+    logAdd("puzzles", historyKey(entry), entry)
+
+  const progress = savedProgress()
+  for (const [exercise, values] of Object.entries(progress.settings || {}))
+    logSet("vis.settings." + exercise, values)
+  for (const [exercise, runs] of Object.entries(progress))
+    if (exercise != "settings" && Array.isArray(runs))
+      for (const run of runs)
+        logAdd("vis." + exercise, run.when || run.started || 0, run)
+
+  if (localStorage.getItem("explorerSettings"))
+    logSet("explorer.settings", JSON.parse(localStorage.getItem("explorerSettings")))
+
+  if (currentId())
+    logSet("repertoire.current", currentId())
+  for (const r of loadRepertoires()) {
+    logSet("repertoire." + r.id + ".info", r)
+    for (const [key, moves] of Object.entries(loadMoves(r.id)))
+      logSet("repertoire." + r.id + ".pos." + key, moves)
+    for (const [line, entry] of Object.entries(loadSchedule(r.id)))
+      logSet("drill." + r.id + "." + line, entry)
+  }
+
+  for (const collection of ["drillAttempts", "practiceAttempts"])
+    for (const entry of loadAttempts(collection).slice().reverse())
+      logAdd(collection, entry.id, entry)
+
+  for (const game of savedGames().slice().reverse())
+    logAdd("games", game.gameid, game)
+})
+
+// call once at startup
+export function startUserData() {
+  return seedOnce().catch(() => {})
+}

@@ -54,8 +54,7 @@
             </div>
           </div>
           <div  :style="styleOpponent">
-            <div v-if="opponentNameDisplay == 'AI'" class="name-text blurred-text">Name Withheld</div>
-            <div v-if="opponentNameDisplay != 'AI'" class="name-text">{{  opponentNameDisplay }}</div>
+            <div class="name-text">{{  opponentNameDisplay }}</div>
             <div class="time-text">{{ opponentTimeDisplay }}</div>      
           </div>
           <div :style="stylePlayer">
@@ -73,6 +72,7 @@
 <script setup>
 
   import { IonPage, IonContent  } from '@ionic/vue';
+  import { showConfetti } from '@/composables/celebrate.js'
   import { computed } from "@vue/reactivity"
 
   import CMChessboard from '@/components/CMChessboard.vue'
@@ -691,15 +691,26 @@ function calculateLandscapeWidthHeights(availableSpace) {
     }
   }
 
+  // How Lichess describes a player in gameFull: a person or bot has a name
+  // (and a title such as "BOT" or "GM"); Lichess's own AI has only aiLevel;
+  // an anonymous player (no account) has neither, shown as "Anonymous", as on Lichess.
+  function lichessPlayerName(playerJson) {
+    if (playerJson.hasOwnProperty('aiLevel'))
+      return translatePhrase("Lichess AI") + " (" + translateEnglishWords("Strength") + " " + playerJson['aiLevel'] + ")"
+    if (!playerJson.hasOwnProperty('name'))
+      return translateEnglishWords("Anonymous")
+    return (playerJson['title'] ? playerJson['title'] + " " : "") + playerJson['name']
+  }
+
   function parseGameFull(json) {
     const whiteJson = json['white']
     const blackJson = json['black']
     const stateJson = json['state']
 
 		const whiteId = whiteJson.hasOwnProperty('id') ? whiteJson['id'] : "ai";
-		const whiteName = whiteJson.hasOwnProperty('name') ? whiteJson['name'] : "AI";
+		const whiteName = lichessPlayerName(whiteJson)
     const blackId = blackJson.hasOwnProperty('id') ? blackJson['id'] : "ai";
-		const blackName = blackJson.hasOwnProperty('name') ? blackJson['name'] : "AI";
+		const blackName = lichessPlayerName(blackJson)
 
     if (whiteId == lichessUserid) {
       playingColorString = "w"
@@ -726,9 +737,17 @@ function calculateLandscapeWidthHeights(availableSpace) {
   
   }
 
+  // a game seen in progress here that the player then wins: kings and queens (as ChessVis)
+  var sawGameInProgress = false
+  var celebrated = false
+
   function parseGameOver(status,winner) {
     availableMoves.value = []
     gameTimerIsCountingDown = false
+    if (sawGameInProgress && !celebrated && winner != "" && winner.charAt(0) == playingColorString) {
+      celebrated = true
+      showConfetti(true)
+    }
 
     saySomething(true,translateEnglishWords("Game Over"))
     const displayWinner = (winner != "") ? "  " + translateEnglishWords("Winner") + ":" + winner : ""
@@ -770,7 +789,9 @@ function calculateLandscapeWidthHeights(availableSpace) {
     const colorToMove = (plyCount % 2) ? "b" : "w"
 
     // build move stack since Lichess always sends us the UCI from initial fen
+    // (every gameState has the whole game, so the stack starts again each time)
     chess.load(INITIAL_FEN)
+    moveStackChessJS = []
     var lastMoveChessJS = null
     if (moves != "") {
       for (var i=0; i < moveArray.length; i++) {
@@ -878,6 +899,8 @@ function calculateLandscapeWidthHeights(availableSpace) {
         }
         gameTimerIsCountingDown = true
     }
+    if (status == "started")
+      sawGameInProgress = true
     if (status != "started") {
       isDoneWithLichessStream = true
       parseGameOver(status,winner)
@@ -1319,8 +1342,10 @@ function calculateLandscapeWidthHeights(availableSpace) {
 
   })
 
+  // Lichess lets a game be aborted only until both players have moved; after
+  // that it answers 400 to abort, and the game must be resigned.
   function canAbortGame() {
-    return (moveStackChessJS.length <= 2)
+    return (moveStackChessJS.length < 2)
   }
 
   function buildfirstMoveNote() {
@@ -1484,8 +1509,5 @@ function calculateLandscapeWidthHeights(availableSpace) {
   text-align : right;
 }
 
-.blurred-text {
-  filter: blur(3px); /* Adjust the pixel value for desired blur intensity */
-}
 
 </style>

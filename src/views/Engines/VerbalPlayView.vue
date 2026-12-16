@@ -46,6 +46,7 @@
           </div>
           <div :style="styleTextArea" :class="{ 'text-dark' : isDark,'text-light' : !isDark }">
                 <div v-html="textareaMessage"></div>
+                <div v-if="maiaDownloading != null" role="status">{{ maiaDownloadingText }} {{ maiaDownloading }}%</div>
           </div>
         </div>
         <ToolBar :style="styleToolbar" :elements="toolbarElements" :trigger="toolbarTrigger" @toolbar-click="toolbarClick" />
@@ -60,6 +61,7 @@
 <script setup>
 
   import { IonPage, IonContent  } from '@ionic/vue';
+  import { showConfetti } from '@/composables/celebrate.js'
 
   import CMChessboard from '@/components/CMChessboard.vue'
   import { Chess, validateFen } from 'chess.js'
@@ -94,6 +96,7 @@
            localLoadOpenGame, localTakeBack, localGameEnded } from '@/composables/localGame.js'
   import { ODDS_NONE, ODDS_VALUES, ODDS_LABELS, ODDS_WORDS } from '@/composables/pieceOdds.js'
   import { warmUpStockfish } from '@/composables/stockfishEngine.js'
+  import { warmUpMaia, onMaiaProgress, maiaRating } from '@/composables/maiaEngine.js'
 
 const emit = defineEmits(['where-next','word-list','mic-is-muted','string-to-speak'])
 
@@ -193,6 +196,11 @@ const props = defineProps({
   ]
 
   const toolbarElements = ref((playType == "blindfold") ? toolbarBlindElements : toolbarComputerElements)
+  // continuing a game: Start Game and Options don't apply, and the game's own
+  // buttons are set once it's loaded (processOpenGameJsonResponse)
+  if (playType == "continue")
+    for (const element of [toolbarComputerElements, toolbarBlindElements])
+      element[TOOLBAR_START_GAME].disabled = element[TOOLBAR_TAKEBACK_OPTIONS].disabled = true
 
   const toolbarTrigger = ref(0)
   const microphoneIsMuted = ref(connectionStore.getMicrophoneIsMuted)
@@ -264,11 +272,11 @@ const props = defineProps({
   // standalone mode has only Stockfish, running on the device, and adds piece odds
   const useServer = connectionStore.getUseServer
     
-  const blindnessHeadings = ["Blindness Difficulty","Engine for Opponent Moves", "Engine Strength - Skill", "Color You Play", "Play Keyword Required ?"]
+  const blindnessHeadings = ["Blindness Difficulty","Engine for Opponent Moves", "Engine Strength", "Color You Play", "Play Keyword Required ?"]
   const blindnessHeadingWords = ["blindness difficulty blind","engine for opponent moves","engine strength skill","color","play"]
   const blindnessVarnames = ["blindness", "engine", "skill", "color", "play_keyword"]
 
-  const computerHeadings = ["Engine for Opponent Moves", "Engine Strength - Skill", "Color You Play", "Play Keyword Required ?"]
+  const computerHeadings = ["Engine for Opponent Moves", "Engine Strength", "Color You Play", "Play Keyword Required ?"]
   const computerHeadingWords = ["engine for opponent moves","engine strength skill","color","play"]
   const computerVarnames = ["engine", "skill", "color", "play_keyword"]
 
@@ -281,10 +289,15 @@ const props = defineProps({
       varnames.push("odds")
   }
 
-  const useOptionHeadings = (playType == "computer") ? computerHeadings : blindnessHeadings
-  const useOptionHeadingWords = (playType == "computer") ? computerHeadingWords : 
-                                              blindnessHeadingWords
-  const useOptionVarnames = (playType == "computer") ? computerVarnames : blindnessVarnames
+  // the option lists for the play type ("continue" becomes "computer" or
+  // "blindfold" once the game is loaded: see processOpenGameJsonResponse)
+  var useOptionHeadings, useOptionHeadingWords, useOptionVarnames
+  function setOptionLists() {
+    useOptionHeadings = (playType == "computer") ? computerHeadings : blindnessHeadings
+    useOptionHeadingWords = (playType == "computer") ? computerHeadingWords : blindnessHeadingWords
+    useOptionVarnames = (playType == "computer") ? computerVarnames : blindnessVarnames
+  }
+  setOptionLists()
   const useOptionValueStrings = []
   
   const blindnessChoiceStrings = ["Regular Pieces","One Color Pieces","Two Color Discs","One Color Disc","Empty Board"]
@@ -299,11 +312,13 @@ const props = defineProps({
   var colorCurrentValue = 1
   var colorCurrentValueString = colorChoiceStrings[0]
 
+  // standalone: Stockfish, and Maia (plays like a person; preview, composables/maiaEngine.js)
+  const maiaOnDevice = !useServer               // Maia on the device (public from 4.0)
   const engineChoiceStrings = useServer ?
             [ "1 : Komodo - Best To Start", "2 : Stockfish", "3 : Maia - Tuned to Lichess Ratings"] :
-            [ "1 : Stockfish" ]
-  const engineChoiceWords = useServer ? [ "one" , "two","three"] : [ "one" ]
-  const engineChoiceValues = useServer ? [ "komodo", "stockfish", "maia"] : [ "stockfish" ]
+            maiaOnDevice ? [ "1 : Stockfish", "2 : Maia - Tuned to Lichess Ratings" ] : [ "1 : Stockfish" ]
+  const engineChoiceWords = useServer ? [ "one" , "two","three"] : maiaOnDevice ? [ "one", "two maia" ] : [ "one" ]
+  const engineChoiceValues = useServer ? [ "komodo", "stockfish", "maia"] : maiaOnDevice ? [ "stockfish", "maia" ] : [ "stockfish" ]
   if (!useServer)
     warmUpStockfish()     // load the engine now, so the first move doesn't wait for it
   var engineCurrentValue = "komodo"
@@ -343,8 +358,12 @@ const props = defineProps({
   // standalone has only Stockfish: its rating at each level (the server list's SFish column)
   const STOCKFISH_RATINGS = [1350,1430,1510,1590,1670,1750,1830,1910,1990,2070,
                              2150,2230,2310,2390,2470,2550,2630,2710,2790,2870]
-  const standaloneSkillChoiceStrings = STOCKFISH_RATINGS.map((rating, skill) => "Skill " + skill + " - Stockfish (" + rating + ")")
-                                         .concat(["Skill 20 - Stockfish (Maximum)"])
+  // with Maia (preview), its rating too, as the server list
+  const standaloneSkillChoiceStrings = maiaOnDevice ?
+          STOCKFISH_RATINGS.map((rating, skill) => "Skill " + skill + " - Stockfish (" + rating + "), Maia (" + maiaRating(skill) + ")")
+                           .concat(["Skill 20 - Stockfish (Maximum), Maia (" + maiaRating(20) + ")"]) :
+          STOCKFISH_RATINGS.map((rating, skill) => "Skill " + skill + " - Stockfish (" + rating + ")")
+                           .concat(["Skill 20 - Stockfish (Maximum)"])
   const skillChoiceStrings = useServer ? serverSkillChoiceStrings : standaloneSkillChoiceStrings
   const skillChoiceWords = ["skill zero","skill one","skill two","skill three","skill four","skill five","skill six","skill seven",
                               "skill eight","skill nine","skill ten","skill eleven","skill twelve","skill thirteen","skill fourteen",
@@ -580,9 +599,17 @@ function calculateLandscapeWidthHeights(availableSpace) {
     window.addEventListener('keyup', handleKeyUp);
   })
   
+  // Maia's first download (about 35 MB): how far it's got
+  const maiaDownloading = ref(null)
+  const maiaDownloadingText = translatePhrase("Downloading Maia, the first time only")
+  const stopMaiaProgress = onMaiaProgress((fraction) => {
+    maiaDownloading.value = (fraction < 1) ? Math.floor(fraction * 100) : null
+  })
+
   onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('keyup', handleKeyUp);
+    stopMaiaProgress()
   })
 
   function incrementAppendTrigger() {
@@ -751,9 +778,15 @@ function calculateLandscapeWidthHeights(availableSpace) {
     }
   }
 
+  // The engine's move shows 2.5 seconds after the player's move was sent: the time
+  // the engine took (scoring the move, thinking, a server round trip) counts toward
+  // it, so a slow reply isn't kept waiting another 2.5 seconds
+  const ENGINE_REPLY_WAIT_MS = 2500
+  let engineMoveAskedAt = 0
+
   function runDelayAfterReceiveEngineMove() {
 
-    let timerSleepAmount = 2500
+    let timerSleepAmount = Math.max(0, ENGINE_REPLY_WAIT_MS - (Date.now() - engineMoveAskedAt))
 
     function oneInterval() {
       clearInterval(id)
@@ -782,6 +815,9 @@ function calculateLandscapeWidthHeights(availableSpace) {
     const speakString = buildVerbalSan(oneMove.chessJS,fileWords)
     //console.log("SPEAK STRING",speakString)
     saySomething(true,speakString)
+    // the player mates the engine (Play Computer or Blindfold): kings and queens, as ChessVis
+    if (oneMove.san.includes("#"))
+      showConfetti(true)
 
     moveHistoryFens.push(oneMove.fen)
     moveHistorySans.push(oneMove.san)
@@ -1067,6 +1103,9 @@ function calculateLandscapeWidthHeights(availableSpace) {
     var engineSan = ""
     var engineFen = engineMoveJson['engine_fen']
 
+    // the player's move ended the game: checkmate, stalemate or a draw
+    if (handleGameOver(fenOfCurrentBoard, false))
+      return
     if (engineFen == "")
       return
 
@@ -1124,6 +1163,47 @@ function calculateLandscapeWidthHeights(availableSpace) {
 
     toolbarElements.value[TOOLBAR_REPLAY_REVIEW].disabled = moveHistoryFens.length == 0
     toolbarTrigger.value++
+
+    // the engine's move ended the game
+    handleGameOver(engineFen, true)
+  }
+
+  // If the game is over in `fen` (the position after the player's move, or after the
+  // engine's: engineMoved), says how it ended, shows the board (blindfold), and ends
+  // the game, so it isn't offered to be continued (the device's games go to Game
+  // History). As ChessVis's BlindfoldPlayView handleGameOver. True if it was over.
+  function handleGameOver(fen, engineMoved) {
+    const position = new Chess(fen)
+    // (a position from a FEN has no history: repetitions are counted from the game's)
+    const key = (f) => f.split(" ").slice(0, 4).join(" ")
+    const repeated = [gameStartFen, ...moveHistoryFens].filter((f) => key(f) == key(fen)).length >= 3
+    if (!position.isGameOver() && !repeated)
+      return false
+
+    let result = ""
+    if (position.isCheckmate())
+      result = engineMoved ? translatePhrase("You Got Checkmated") : translatePhrase("You Checkmated") + "!"
+    else
+    if (position.isStalemate())
+      result = translatePhrase("Stalemate")
+    else
+      result = translatePhrase("Draw") + ": " +
+               (repeated ? translatePhrase("the same position three times") :
+                position.isInsufficientMaterial() ? translatePhrase("not enough pieces to checkmate") :
+                translatePhrase("fifty moves without a capture or a pawn move"))
+
+    // after the move (its own line is already there, and said first)
+    textareaMessage.value += "<br><b>" + result + "</b>"
+    saySomething(false, result)
+
+    if (blindnessLevel >= 2 && !isRevealed) {
+      isRevealed = true
+      setPieces(0)
+    }
+
+    availableMoves.value = []
+    setEndGame()
+    return true
   }
 
   function processOpenGameJsonResponse (json) {
@@ -1135,6 +1215,15 @@ function calculateLandscapeWidthHeights(availableSpace) {
 
     blindnessLevel = Math.floor(json["level"])
     setPieces(blindnessLevel) 
+
+    // A continued game is a computer game (level 0) or a blindfold one: from
+    // here on the screen behaves as that kind (its options, a new game, the
+    // toolbar), and loads the player's options for when this game ends.
+    if (playType == "continue") {
+      playType = (blindnessLevel >= 1) ? "blindfold" : "computer"
+      setOptionLists()
+      getUserInfo()
+    }
 
     playingAsWhite = json["white"]
     orientation.value = (playingAsWhite == 1) ? "white" : "black"
@@ -1170,6 +1259,7 @@ function calculateLandscapeWidthHeights(availableSpace) {
       toolbarElements.value = toolbarComputerElements
 
     toolbarElements.value[TOOLBAR_START_GAME].label = translateEnglishWords("End Game")
+    toolbarElements.value[TOOLBAR_START_GAME].disabled = false
     toolbarElements.value[TOOLBAR_TAKEBACK_OPTIONS].label = translateEnglishWords("Takeback")
     toolbarElements.value[TOOLBAR_TAKEBACK_OPTIONS].disabled = true
 
@@ -1296,7 +1386,7 @@ function calculateLandscapeWidthHeights(availableSpace) {
     // little nicer text for display with board
     skillCurrentValueString = translatePhrase("Skill") + " "
     skillCurrentValueString += skillCurrentValue + " - "
-    if (skillCurrentValue == 20)
+    if (skillCurrentValue == 20 && engineCurrentValue != "maia")
       skillCurrentValueString += translatePhrase("Maximum")
     else {
       var ratingEquivalent = 0
@@ -1314,6 +1404,9 @@ function calculateLandscapeWidthHeights(availableSpace) {
       skillCurrentValueString += translatePhrase("Rating Equivalent") + " " + ratingEquivalent
     }
     
+    // (loaded during a continued game: keep the game's text until it ends)
+    if (gameState != NO_GAME)
+      return
     if (playType == "computer")
       textareaMessage.value = colorCurrentValueString + "<br>" + engineString + "<br>" + skillCurrentValueString 
                     + "<br>" + playKeywordCurrentValueString
@@ -1322,6 +1415,10 @@ function calculateLandscapeWidthHeights(availableSpace) {
                     + engineString + "<br>" + skillCurrentValueString + "<br>" + playKeywordCurrentValueString
     if (!useServer)
       textareaMessage.value += "<br>" + translateEnglishWords("Piece Odds") + ": " + oddsCurrentValueString
+    // Maia downloads the first time it's chosen (about 35 MB); started now, so
+    // the first move doesn't wait for all of it
+    if (maiaOnDevice && engineCurrentValue == "maia")
+      warmUpMaia()
   }
 
   function getUserInfo() {
@@ -1444,7 +1541,12 @@ function calculateLandscapeWidthHeights(availableSpace) {
     }
 
     engineMoveJson = json
-   
+
+    // the player's move ended the game (no engine move): said at once
+    if (json['engine_fen'] == "") {
+      applyEngineMove()
+      return
+    }
     runDelayAfterReceiveEngineMove()
 
   }
@@ -1452,6 +1554,7 @@ function calculateLandscapeWidthHeights(availableSpace) {
  function getEngineMove(fen,from_square,to_square,promotion,san) {
 
     engineMoveJson = null
+    engineMoveAskedAt = Date.now()
 
     availableMoves.value = []
 

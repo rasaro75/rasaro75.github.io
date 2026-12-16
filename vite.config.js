@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 import honeybadgerRollupPlugin from '@honeybadger-io/rollup-plugin'
 import { version } from './package.json'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, createReadStream } from 'node:fs'
 
 // The Vosk models App.vue loads (keep in step with scripts/get-models.mjs).
 const SPEECH_MODELS = [ "vosk-model-small-en-us-0.15.zip", "vosk-model-small-es-0.42.zip",
@@ -26,6 +26,40 @@ function modelProxies() {
   return proxies
 }
 
+// Maia (src/composables/maiaEngine.js, preview): its model, from node_modules, as
+// /maia/maia3_5m.onnx, so it always matches the installed maia3-js. Downloaded only
+// when someone plays Maia (not precached). The ONNX runtime's .wasm is bundled by
+// Vite itself (assets/ort-wasm-simd-threaded-*.wasm; kept out of the precache below).
+const MAIA_FILES = {
+  "maia/maia3_5m.onnx" : "node_modules/maia3-js/models/maia3_5m.onnx",
+  // eSpeak-NG (GPL-3.0; src/composables/espeakVoice.js): the voice for a line the cloud
+  // voices have no recording for. Its own files, served as /espeak/, loaded only when
+  // needed (not precached, not bundled with the app): see public/espeak/README.md.
+  "espeak/espeak-ng.js" : "node_modules/espeak-ng/dist/espeak-ng.js",
+  "espeak/espeak-ng.wasm" : "node_modules/espeak-ng/dist/espeak-ng.wasm",
+  "espeak/LICENSE" : "node_modules/espeak-ng/LICENSE",
+}
+const FILE_TYPES = { js : "text/javascript", wasm : "application/wasm" }
+function maiaFiles() {
+  const pathOf = (file) => fileURLToPath(new URL('./' + MAIA_FILES[file], import.meta.url))
+  return {
+    name : "maia-files",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = (req.url || "").split("?")[0].replace(/^\//, "")
+        if (!MAIA_FILES[file])
+          return next()
+        res.setHeader("Content-Type", FILE_TYPES[file.split(".").pop()] || "application/octet-stream")
+        createReadStream(pathOf(file)).pipe(res)
+      })
+    },
+    generateBundle() {
+      for (const file of Object.keys(MAIA_FILES))
+        this.emitFile({ type : "asset", fileName : file, source : readFileSync(pathOf(file)) })
+    }
+  }
+}
+
 const hbOptions = {
   apiKey: 'hbp_Wko63RgGZzhwHwL2LbOKXl01ZUVhf01rXQyU',
   assetsUrl: 'https://www.verbalchess.fun/',
@@ -38,20 +72,20 @@ const hbOptions = {
 export default defineConfig(({ mode }) => {
 const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
 
-// The standalone build installs as its own app: "Verbal Free", with the same
-// artwork on a green tile, so it's told apart from the server version.
+// The standalone build is "Verbal Chess" (free, everything on the device), with the
+// same artwork on a green tile; the server version is now "Verbal Chess Classic".
 const STANDALONE = (env.VITE_STANDALONE == "yes")
 const APP = STANDALONE ? {
   name : "Verbal Chess + Opening Trainer", short_name : "Verbal Openings",
-  description : "Play chess and train your opening repertoire entirely by voice. Works offline.",
+  description : "Play chess and train your opening repertoire entirely by voice.",
   icon192 : "/verbal_free_192.png", icon512 : "/verbal_free_512.png", appleIcon : "/verbal_free_180.png",
   appleTitle : "Verbal Openings"
 } : {
-  name : "Verbal Chess", short_name : "Verbal",
+  name : "Verbal Chess Classic", short_name : "Verbal Classic",
   description : "Play chess entirely by voice",
   icon192 : "/verbal_chess_two_kings_black_web_192.png", icon512 : "/verbal_chess_two_kings_black_web_512.png",
   appleIcon : "/verbal_chess_two_kings_black_web_192.png",
-  appleTitle : "Verbal Chess"
+  appleTitle : "Verbal Classic"
 }
 
 // Search engines and link previews (free version only). Google's
@@ -111,11 +145,7 @@ return {
         secure: true,
         rewrite: (path) => path.replace(/^\/prod/, '')
       },
-      '/vosk.js': {
-        target: 'https://www.verbalchess.fun',
-        changeOrigin: true,
-        secure: true
-      },
+      // /vosk.js is in public/, so the dev server serves it itself
       // The speech models: from public/ when `npm run get-models` has put them
       // there, otherwise from the live site.
       ...modelProxies(),
@@ -134,12 +164,16 @@ return {
     }
   },
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
-    }
+    alias: [
+      { find : '@', replacement : fileURLToPath(new URL('./src', import.meta.url)) },
+      // maia3-js asks for all of ONNX Runtime Web; Maia needs only its WebAssembly
+      // part (no WebGPU: a 12 MB runtime file rather than 25 MB)
+      { find : /^onnxruntime-web$/, replacement : 'onnxruntime-web/wasm' },
+    ]
   },
   plugins: [
     vue(),
+    maiaFiles(),
     // the iPhone home screen takes its icon and name from index.html
     {
       name : "app-identity",
@@ -163,14 +197,16 @@ return {
       generateBundle() {
         if (!STANDALONE)
           return
-        // a personal copy: kept out of search engines
         this.emitFile({ type : "asset", fileName : "robots.txt",
-          source : "User-agent: *\nDisallow: /\n" })
+          source : "User-agent: *\nDisallow: /\n" })   // a personal copy: kept out of search engines
       }
     },
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'script',
+      // A new version waits, and src/main.js switches to it when the app is out of sight
+      // (another app, the phone locked) or next opened. 'autoUpdate' reloaded the page as
+      // soon as it had downloaded, in the middle of whatever the person was doing.
+      registerType: 'prompt',
+      injectRegister: false,              // src/main.js registers it
       manifest: {
         name: APP.name,
         short_name: APP.short_name,
@@ -188,7 +224,10 @@ return {
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB
         // wasm: the in-browser Stockfish (public/stockfish/), so standalone play works offline
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm}'],
+        // static_boards/: Static Board's positions (1.8 MB in all), so it works offline
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm}', 'static_boards/*.json'],
+        // Maia's runtime (12 MB): downloaded only by those who play Maia (preview)
+        globIgnores: ['**/ort-wasm-*.wasm', 'espeak/**'],
         navigateFallback: '/index.html',
         // The fallback answers page navigations with the cached app. Server pages
         // must reach the server instead: the Lichess OAuth callback
@@ -196,8 +235,7 @@ return {
         // never ran, the token was never saved, and the app showed "connect" again.
         navigateFallbackDenylist: [/\.php(\?|$)/],
         cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
+        // (no skipWaiting / clientsClaim: the new version waits for src/main.js)
         // The Vosk speech models (model.tar.gz for English, vosk-model-small-*.zip
         // for the others, 30-50 MB each) are too big to download with the app, so
         // each is kept after its first download: later visits, and offline play,
@@ -206,10 +244,55 @@ return {
         // model a new name too).
         runtimeCaching: [
           {
+            // eSpeak (about 18 MB): kept once it's been used, so it works offline after
+            urlPattern: ({ url }) => /\/espeak\/espeak-ng\.(js|wasm)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'espeak', expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [200] } }
+          },
+          {
+            // Move Following's games (about 9 MB in all): kept once fetched (one file at a time), refreshed in the background
+            urlPattern: ({ url }) => /\/move_(games|random)\/\d+\.json$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'move-following', expiration: { maxEntries: 40 } }
+          },
+          {
             // the opening book (standalone): from the cache, refreshed in the background
             urlPattern: ({ url }) => url.pathname == '/openings.json',
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'opening-book', expiration: { maxEntries: 1 } }
+          },
+          {
+            // the opening explorer (verbalchess.github.io/explorer/, or public/explorer_sample in
+            // development): the index from the network when there is one, else the last copy kept
+            urlPattern: ({ url }) => /\/explorer(_sample)?\/index\.json$/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'explorer-index', networkTimeoutSeconds: 5, expiration: { maxEntries: 2 },
+                       cacheableResponse: { statuses: [200] } }
+          },
+          {
+            // ... and each shard of positions kept once looked at (about 15 KB each; ?v= is the
+            // build, so a new build is fetched fresh), so lines already explored work offline
+            urlPattern: ({ url }) => /\/explorer(_sample)?\/(shards\/.+|openings)\.json$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'explorer-files', expiration: { maxEntries: 3000 },
+                       cacheableResponse: { statuses: [200] } }
+          },
+          {
+            // Puzzles (verbalchess.github.io/puzzles/, or public/puzzles_sample in development):
+            // the index from the network when there is one, else the last copy kept
+            urlPattern: ({ url }) => /\/puzzles(_sample)?\/index\.json$/.test(url.pathname),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'puzzle-index', networkTimeoutSeconds: 5, expiration: { maxEntries: 2 },
+                       cacheableResponse: { statuses: [200] } }
+          },
+          {
+            // ... and every puzzle file kept once downloaded (about 750 KB each, a
+            // band of 5,000 puzzles; ?v= is the build, so a new build's files are
+            // fetched fresh and the old ones age out)
+            urlPattern: ({ url }) => /\/puzzles(_sample)?\/.+\.json$/.test(url.pathname) && !url.pathname.endsWith('/index.json'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'puzzle-files', expiration: { maxEntries: 300 },
+                       cacheableResponse: { statuses: [200] } }
           },
           {
             urlPattern: ({ url }) => /\/(vosk-model-[^/]+\.zip|model\.tar\.gz)$/.test(url.pathname),

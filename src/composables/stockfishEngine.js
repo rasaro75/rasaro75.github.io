@@ -85,3 +85,50 @@ export async function evaluatePosition(fen) {
 export function warmUpStockfish() {
   startEngine().catch(() => {})
 }
+
+// Full-strength analysis of a position, for exploring (puzzles): the best move
+// for the side to move and the score, as search() above. Searches are queued,
+// one after another, so a quick second request waits for the first.
+let queue = Promise.resolve()
+export function analysePosition(fen, milliseconds = 600) {
+  const next = queue.then(async () => {
+    await startEngine()
+    return search(fen, 20, milliseconds)
+  })
+  queue = next.catch(() => {})
+  return next
+}
+
+// The engine's best few moves in the position, at full strength (Learn With
+// Coach's engine scores, as ChessVis's multi-PV): resolves to a list, best
+// first, of { move (UCI), score } with the score from the side to move's
+// point of view ({ type : "cp" | "mate", value }). Queued with analysePosition.
+export function analyseLines(fen, count = 3, milliseconds = 800) {
+  const next = queue.then(async () => {
+    await startEngine()
+    return new Promise((resolve) => {
+      const lines = []
+      lineListener = (line) => {
+        if (line.startsWith("info") && line.includes(" pv ")) {
+          const multipv = line.match(/ multipv (\d+)/)
+          const found = line.match(/ score (cp|mate) (-?\d+)/)
+          const pv = line.match(/ pv (\S+)/)
+          if (found && pv)
+            lines[(multipv ? parseInt(multipv[1]) : 1) - 1] = { move : pv[1], score : { type : found[1], value : parseInt(found[2]) } }
+        }
+        if (line.startsWith("bestmove")) {
+          lineListener = null
+          worker.postMessage("setoption name MultiPV value 1")
+          resolve(lines.filter((l) => l))
+        }
+      }
+      worker.postMessage("ucinewgame")
+      worker.postMessage("setoption name Skill Level value 20")
+      worker.postMessage("setoption name MultiPV value " + count)
+      worker.postMessage("position fen " + fen)
+      worker.postMessage("go movetime " + milliseconds)
+    })
+  })
+  queue = next.catch(() => {})
+  return next
+}

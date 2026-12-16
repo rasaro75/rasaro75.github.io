@@ -12,7 +12,10 @@
       <div v-show="showState == SHOW_MENU">
         <TopLine :style="styleTopline" :title="accountMenuString" :microphoneIsMuted="microphoneIsMuted" @topline-click="toplineClick"/>
 
-        <ion-list id="account-menu" :style="styleMiddle">
+        <!-- voice off: tiles to tap; voice on: the list -->
+        <MenuTiles remember="account" v-if="tiles" id="account-menu" :style="styleMiddle" :split="false" :items="accountTiles"
+                   @pick="(i) => onClick(accountTiles[i].type, accountTiles[i].go)" />
+        <ion-list v-else id="account-menu" :style="styleMiddle">
 
         <ion-item v-if="useServer && dummyRef != 0">
           <ion-label @click="onClick('route','/login')">
@@ -38,7 +41,13 @@
 
         <ion-item>
           <ion-label @click="onClick('route','/voicesmenu')">
-            {{ translateEnglishWords("Language , Voice Selection & Recognizer Practice") }}
+            {{ translateEnglishWords("Language, Voice Selection & Recognizer Practice") }}
+          </ion-label>
+        </ion-item>
+
+        <ion-item>
+          <ion-label @click="onClick('route','/datamenu')">
+            {{ translatePhrase("Your Data, Sync & Connections") }}
           </ion-label>
         </ion-item>
 
@@ -90,6 +99,7 @@
   import { useGetData, generateErrorAlertText } from '../../composables/getData.js'
   import { parseWordsSaid , buildWordListFromChoiceList } from '@/composables/wordlistSupport.js'
   import SingleOption from '@/components/SingleOption.vue'
+  import MenuTiles from '@/components/MenuTiles.vue'
 
   import { buildStyleToolbar, buildStyleTopline,buildStyleMiddle,availableWidthHeight, scrollElement,
     calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
@@ -118,15 +128,44 @@
   const isDark = ref(connectionStore.getDarkmode != "light")
   const coordinate = ref(connectionStore.getCoordinateLocation)
   
-  const accountMenuString = translatePhrase("Account Menu")
-
   const wordlistTrigger = ref(0)
 
   // standalone mode has no accounts or subscriptions: those items and words are left out
   const useServer = connectionStore.getUseServer
+
+  // the same choices as tiles (voice off), with shorter names
+  const tiles = connectionStore.getUseVoice == "no"
+
+  // Standalone has no accounts: Preferences, as on the main menu (voice on or off)
+  const accountMenuString = !useServer ? translateEnglishWords("Preferences") : translatePhrase("Account Menu")
+  const accountTiles = computed(() => {
+    const list = []
+    if (useServer && dummyRef.value != 0) {
+      list.push({ label : translateEnglishWords("Sign in"), type : "route", go : "/login" })
+      list.push({ label : translateEnglishWords("Register"), type : "route", go : "/register" })
+    }
+    if (useServer && dummyRef.value == 0)
+      list.push({ label : translateEnglishWords("Sign off"), type : "route", go : "/logoff" })
+    list.push({ label : translatePhrase("Board & Pieces"), type : "route", go : "/boardpreferences" })
+    list.push({ label : translatePhrase("Language & Toggle Speech Recognition"), type : "route", go : "/voicesmenu" })
+    list.push({ label : translatePhrase("Your Data, Sync & Connections"), type : "route", go : "/datamenu" })
+    if (useServer) {
+      // here rather than on the main menu (voice off), which keeps to 8 tiles
+      list.push(connectionStore.getIsSubscriber == 1 ?
+                { label : translateEnglishWords("Subscriber"), sub : connectionStore.getSubscriberExpireDisplayString, type : "route", go : "/subscribe" } :
+                { label : translateEnglishWords("Subscribe"), type : "route", go : "/subscribe" })
+      list.push({ label : translateEnglishWords("Cancel Subscription"), type : "route", go : "/cancel" })
+      list.push({ label : translateEnglishWords("Delete Account"), type : "route", go : "/delete_account" })
+    }
+    list.push({ label : translateEnglishWords("Contact"), type : "list", go : "contact" })
+    list.push({ label : translatePhrase("Terms of Service"), type : "list", go : "terms" })
+    // here rather than on the main menu (voice off), which keeps to 8 tiles
+    list.push({ label : translateEnglishWords("Show Landing Page"), type : "route", go : "/landingpage" })
+    return list
+  })
   const wordlistMenu = useServer ?
-        "command log sign in register off contact terms board language explain ignore done cancel delete mute listen scroll down up" :
-        "command contact terms board language explain ignore done mute listen scroll down up";
+        "command log sign in register off contact terms board language your data sync connections explain ignore done cancel delete mute listen scroll down up" :
+        "command contact terms board language your data sync connections explain ignore done mute listen scroll down up";
   
   const wordlist = ref(wordlistMenu)
   emit("word-list",wordlist.value)
@@ -186,12 +225,15 @@
         explainTourInitialize("contact",null)
         break;
       case "terms" :
-        explainTourInitialize("terms_of_service",null)
+        explainTourInitialize(termsPage,null)
         break;
     }
   }
 
   // START Explain Tour Routines
+
+  // Standalone: its own short, friendly terms (free, the data stays on the device)
+  const termsPage = useServer ? "terms_of_service" : "terms_standalone"
 
   function explainTourInitialize(page,html) {
     showState.value = SHOW_EXPLAINTOUR
@@ -278,7 +320,7 @@ function processWords(text) {
           explainTourInitialize("contact",null)
           break
         case "terms" :
-          explainTourInitialize("terms_of_service",null)
+          explainTourInitialize(termsPage,null)
           break
         case "cancel" :
           emit("where-next","/cancel")
@@ -300,6 +342,9 @@ function processWords(text) {
           break
         case "board" :
           emit("where-next","/boardpreferences")
+          break
+        case "data" :
+          emit("where-next","/datamenu")
           break
         case "done" :
           emit("where-next","/")
@@ -341,6 +386,9 @@ function parseMenuCommands(words,currentWordIndex) {
         return ["board",""]
       if (currentWord == "language")
         return ["language",""]
+      // "Your Data, Sync & Connections": any of its words
+      if (currentWord == "data" || currentWord == "your" || currentWord == "sync" || currentWord == "connections")
+        return ["data",""]
       if (currentWord == "contact")
         return ["contact",""]
       if (currentWord == "cancel")

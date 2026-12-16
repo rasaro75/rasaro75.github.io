@@ -30,11 +30,14 @@
               <h1>*** You Must Connect to Lichess First ***</h1>
             </ion-label>
           </ion-item>
+          <MenuTiles remember="lichess" v-if="tiles" :items="menuItems" @pick="(i) => onClick(menuItems[i].index)" />
+          <template v-if="!tiles">
           <ion-item  v-for="item in menuItems" v-bind:key="item.index" @click="onClick(item.index)">
             <ion-label>
               {{ item.label }}
             </ion-label>
           </ion-item>
+          </template>
           <!-- information, not a menu item -->
           <ion-item v-if="lichessAccessToken.length > 0 && connectionInfo != ''" lines="none">
             <ion-label color="danger" class="ion-text-wrap">
@@ -57,6 +60,7 @@
 
   import { ref, watch } from 'vue'
   import ExplainTour from '@/components/ExplainTour.vue'
+  import MenuTiles from '@/components/MenuTiles.vue'
   import ToolBar from '@/components/ToolBar.vue'
   import TopLine from '@/components/TopLine.vue'
   import { useConnectionStore } from '@/stores/connectionStore';
@@ -90,6 +94,8 @@ const props = defineProps({
   const wordsSaidTrigger = computed({get() {return props.wordsSaidTrigger}})
 
   const connectionStore = useConnectionStore()
+  // voice off: the menu as big tiles to tap (MenuTiles); voice on: the numbered list
+  const tiles = connectionStore.getUseVoice == "no"
   const windowSizeStore = useWindowSizeStore()
 
   const styleToolbar = ref(buildStyleToolbar(availableWidthHeight()))
@@ -110,10 +116,12 @@ const props = defineProps({
   const connectionEndsSoon = ref(false)
   const WARN_DAYS = 14
 
-  // "Open Games List - (2)": the games in progress, as the Open Games screen lists them
+  // "Open Games List - (2) - Your move: 1": the games in progress, as the Open
+  // Games screen lists them, and how many are waiting on the user's move
   const OPEN_GAMES_INDEX = 5
   const OPEN_GAMES_MAX = 50            // Lichess lists at most 50
   var openGamesCount = null            // null until Lichess answers
+  var yourMoveCount = 0
 
   const lichessAccessToken = ref(connectionStore.getLichessAccessToken)
 
@@ -214,8 +222,11 @@ const props = defineProps({
     
     for (const i of MENU_ORDER) {
       var label = menuStrings[i]
-      if (i == OPEN_GAMES_INDEX && openGamesCount != null && lichessAccessToken.value != "")
+      if (i == OPEN_GAMES_INDEX && openGamesCount != null && lichessAccessToken.value != "") {
         label += " - (" + ((openGamesCount >= OPEN_GAMES_MAX) ? OPEN_GAMES_MAX + "+" : openGamesCount) + ")"
+        if (yourMoveCount > 0)
+          label += " - " + translatePhrase("Your move") + ": " + yourMoveCount
+      }
       menuItems.value.push( { index : i, label : label})
     }
 
@@ -596,24 +607,25 @@ const props = defineProps({
       if (json == null || !Array.isArray(json.nowPlaying))
         return                         // no count rather than a wrong one
       openGamesCount = json.nowPlaying.length
+      yourMoveCount = json.nowPlaying.filter((game) => game.isMyTurn).length
       buildMenu()
     })
   }
 
   function showConnectionInfo(userId, expires) {
-    connectionInfo.value = translateEnglishWords("Connected") + " : " + userId
+    connectionInfo.value = translatePhrase("Connected") + " : " + userId
     connectionEndsSoon.value = false
     if (expires == null)
       return
     const language = connectionStore.getLanguageInUse || "en"
     const date = new Date(expires).toLocaleDateString(language, { year : "numeric", month : "short", day : "numeric" })
     const daysLeft = Math.ceil((expires - Date.now()) / 86400000)
-    connectionInfo.value += " - " + translateEnglishWords("Until") + " " + date
+    connectionInfo.value += " - " + translatePhrase("Until") + " " + date
     if (daysLeft <= WARN_DAYS) {
       connectionEndsSoon.value = true
       // renewing is connecting again; the menu offers Connect once disconnected
       connectionInfo.value += " (" + daysLeft + " " + translateEnglishWords("days") + ") - "
-                            + translateEnglishWords("Disconnect then Connect to renew")
+                            + translatePhrase("Disconnect then Connect to renew")
     }
   }
 

@@ -22,6 +22,61 @@
                   >
     </MainMenuView>
   </div>
+  <div v-if="showState == SHOW_VISUALIZATION_MENU" :key="showTrigger">
+    <VisualizationMenuView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </VisualizationMenuView>
+  </div>
+  <div v-if="showState == SHOW_WHO_GUARDS_WHOM" :key="showTrigger">
+    <WhoGuardsWhomView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </WhoGuardsWhomView>
+  </div>
+  <div v-if="showState == SHOW_STATIC_BOARD" :key="showTrigger">
+    <StaticBoardView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </StaticBoardView>
+  </div>
+  <div v-if="showState == SHOW_MOVE_FOLLOWING" :key="showTrigger">
+    <MoveFollowingView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :source="moveFollowingSource"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </MoveFollowingView>
+  </div>
+  <div v-if="showState == SHOW_PUZZLES" :key="showTrigger">
+    <PuzzleView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :exercise="puzzleExercise"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </PuzzleView>
+  </div>
+  <div v-if="showState == SHOW_PUZZLE_MENU" :key="showTrigger">
+    <PuzzleMenuView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </PuzzleMenuView>
+  </div>
+  <div v-if="showState == SHOW_WHATS_NEW" :key="showTrigger">
+    <WhatsNewView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </WhatsNewView>
+  </div>
+  <div v-if="showState == SHOW_PUZZLE_HISTORY" :key="showTrigger">
+    <PuzzleHistoryView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  @string-to-speak="stringToSpeak"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
+    </PuzzleHistoryView>
+  </div>
   <div v-if="showState == SHOW_ENGINE_MENU" :key="showTrigger">
     <EngineMenuView @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
                   @where-next="whereNext"
@@ -36,7 +91,7 @@
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger">
     </VerbalPlayView>
   </div>
-   <div v-if="showState == SHOW_REPERTOIRE" :key="showTrigger">
+  <div v-if="showState == SHOW_OPENING_TRAINER" :key="showTrigger">
     <RepertoireTrainView
                   @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
                   @where-next="whereNext"
@@ -84,6 +139,102 @@
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
       >
     </BoardPreferencesView>
+  </div>
+  <div v-if="showState == SHOW_EXPLORER" :key="showTrigger">
+    <ExplorerView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </ExplorerView>
+  </div>
+  <div v-if="showState == SHOW_OPENINGS_MENU" :key="showTrigger">
+    <OpeningsMenuView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </OpeningsMenuView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRES" :key="showTrigger">
+    <RepertoireManagerView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </RepertoireManagerView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRE_BUILD" :key="showTrigger">
+    <ExplorerView :repertoireId="currentId()"
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </ExplorerView>
+  </div>
+  <div v-if="showState == SHOW_MY_GAMES_ANALYSIS" :key="showTrigger">
+    <ExplorerView :myGames="true"
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </ExplorerView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRE_DRILL" :key="showTrigger">
+    <DrillView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </DrillView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRE_PRACTICE" :key="showTrigger">
+    <PracticeView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </PracticeView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRE_TREE" :key="showTrigger">
+    <TreeViewerView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </TreeViewerView>
+  </div>
+  <div v-if="showState == SHOW_REPERTOIRE_EXPORT" :key="showTrigger">
+    <RepertoireExportView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </RepertoireExportView>
+  </div>
+  <div v-if="showState == SHOW_LEARN_WITH_COACH" :key="showTrigger">
+    <LearnWithCoachView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </LearnWithCoachView>
+  </div>
+  <div v-if="showState == SHOW_MY_GAMES" :key="showTrigger">
+    <MyGamesView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </MyGamesView>
+  </div>
+  <div v-if="showState == SHOW_DATA_MENU" :key="showTrigger">
+    <DataMenuView
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted"
+                  @where-next="whereNext"
+                  :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
+      >
+    </DataMenuView>
   </div>
   <div v-if="showState == SHOW_VOICES_MENU" :key="showTrigger">
     <VoicesMenuView 
@@ -181,7 +332,7 @@
   </div>
   <div v-if="showState == SHOW_LICHESS_CHALLENGE" :key="showTrigger">
     <LichessChallengeView 
-                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
                   @where-next="whereNext"
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
     >
@@ -189,7 +340,7 @@
   </div>
   <div v-if="showState == SHOW_LICHESS_FRIENDS" :key="showTrigger">
     <LichessFriendView 
-                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" 
+                  @word-list="newWordList"  @mic-is-muted="setMicrophoneIsMuted" @string-to-speak="stringToSpeak"
                   @where-next="whereNext"
                   :wordsSaid="wordsSaid" :wordsSaidTrigger="wordsSaidTrigger"
     >
@@ -301,7 +452,9 @@
 
 <script setup>
   import { speakWithDeviceVoice, DEVICE_VENDOR } from '@/composables/deviceVoices.js'
+  import { espeakWavUrl, preloadEspeak } from '@/composables/espeakVoice.js'
   import { isReturnFromLichess, LICHESS_RETURN_ACTION } from '@/composables/lichessLogin.js'
+  import { LICHESS_INVITE_ACTION, isLichessUsername, setLichessInvite, lichessInviteDestination } from '@/composables/lichessInvite.js'
 
   import { setInterval, setTimeout, clearInterval, clearTimeout } from 'requestanimationframe-timer';
   import { useGetData, generateErrorAlertText } from '@/composables/getData.js'
@@ -317,15 +470,24 @@
   import { usePwaStore } from '@/stores/pwaStore';
 
   import { doStartupCheck } from '@/composables/startupCheck.js'
+  import { rememberScreen, screenToResume } from '@/composables/resumeScreen.js'
 
   import { translateEnglishWords, translateForeignWords, setTranslationLanguage, translatePhrase } from '@/composables/translation';
   import { getCompleteWordlist } from "@/composables/translationText";
 
   import MainMenuView from '@/views/MainMenuView.vue';
   import EngineMenuView from '@/views/Engines/EngineMenuView.vue';
+  import VisualizationMenuView from '@/views/Visualization/VisualizationMenuView.vue';
+  import WhoGuardsWhomView from '@/views/Visualization/WhoGuardsWhomView.vue';
+  import StaticBoardView from '@/views/Visualization/StaticBoardView.vue';
+  import MoveFollowingView from '@/views/Visualization/MoveFollowingView.vue';
+  import PuzzleView from '@/views/Puzzles/PuzzleView.vue';
+  import PuzzleMenuView from '@/views/Puzzles/PuzzleMenuView.vue';
+  import PuzzleHistoryView from '@/views/Puzzles/PuzzleHistoryView.vue';
+  import WhatsNewView from '@/views/WhatsNewView.vue';
   import VerbalPlayView from '@/views/Engines/VerbalPlayView.vue';
-  import FriendPlayView from '@/views/Engines/FriendPlayView.vue';
   import RepertoireTrainView from '@/views/Repertoire/RepertoireTrainView.vue';
+  import FriendPlayView from '@/views/Engines/FriendPlayView.vue';
   import GameHistoryView from '@/views/Engines/GameHistoryView.vue';
   import GameReviewView from '@/views/Engines/GameReviewView.vue';
   import AccountMenuView from '@/views/Account/AccountMenuView.vue';
@@ -342,6 +504,19 @@
   import RegisterView from '@/views/Account/RegisterView.vue';
   import SelectVoicesView from '@/views/Account/SelectVoicesView.vue';
   import VoicesMenuView from '@/views/Account/VoicesMenuView.vue';
+  import DataMenuView from '@/views/Account/DataMenuView.vue';
+  import ExplorerView from '@/views/Openings/ExplorerView.vue';
+  import OpeningsMenuView from '@/views/Openings/OpeningsMenuView.vue';
+  import RepertoireManagerView from '@/views/Openings/RepertoireManagerView.vue';
+  import DrillView from '@/views/Openings/DrillView.vue';
+  import PracticeView from '@/views/Openings/PracticeView.vue';
+  import TreeViewerView from '@/views/Openings/TreeViewerView.vue';
+  import RepertoireExportView from '@/views/Openings/RepertoireExportView.vue';
+  import MyGamesView from '@/views/Openings/MyGamesView.vue';
+  import LearnWithCoachView from '@/views/Learn/LearnWithCoachView.vue';
+  import { currentId } from '@/composables/repertoireData.js';
+  import { startUserData } from '@/composables/dataRules.js';
+  import { isReturnFromDropbox, DROPBOX_RETURN_ACTION, startAutoSync } from '@/composables/dropboxSync.js';
   import SelectLanguageView from '@/views/Account/SelectLanguageView.vue';
   import SubscribeBlurbView from '@/views/SubscribeBlurbView.vue';
   import StartASRView from '@/views/StartASRView.vue';
@@ -362,7 +537,6 @@
 
   import { verifyMp3NameLanguage } from '@/composables/mp3Support.js'
   import { openMicrophone, setAudioSessionType } from '@/composables/micAudioRoute.js'
-  import { isCarMode } from '@/composables/carAudio.js'
   import CancelSubscriptionView from '@/views/Account/CancelSubscriptionView.vue';
   import DeleteAccountView from '@/views/Account/DeleteAccountView.vue';
   import StripeAccountView from '@/views/Urlactions/StripeAccountView.vue';
@@ -403,6 +577,7 @@
   windowSizeStore.updateStoredWindowSize(window.innerWidth,window.innerHeight)
 
   const wordsSaid = ref("")
+  const wordsSaidNative = ref("")     // what the recognizer heard, untranslated (opening trainer)
   const wordsSaidTrigger = ref(0)
 
   // speaking
@@ -423,7 +598,6 @@
   const SHOW_FRIEND_PLAY = 3
   const SHOW_GAME_HISTORY = 4
   const SHOW_GAME_REVIEW = 5
-  const SHOW_REPERTOIRE = 6
 
   const SHOW_ACCOUNT_MENU = 10
   const SHOW_SELECT_VOICES = 11
@@ -456,12 +630,46 @@
   const SHOW_LICHESS_OPEN_GAMES = 54
   const SHOW_LICHESS_PLAY = 55
   const SHOW_LICHESS_CONNECT = 56
+  const SHOW_VISUALIZATION_MENU = 70
+  const SHOW_WHO_GUARDS_WHOM = 71
+  const SHOW_STATIC_BOARD = 72
+  const SHOW_MOVE_FOLLOWING = 73
+  const moveFollowingSource = ref("beginning")     // which Move Following: beginning, random, specific
+  const SHOW_PUZZLES = 80
+  const SHOW_PUZZLE_MENU = 81
+  const SHOW_PUZZLE_HISTORY = 82
+  const SHOW_DATA_MENU = 83
+  const SHOW_EXPLORER = 84
+  const SHOW_OPENINGS_MENU = 85
+  const SHOW_REPERTOIRES = 86
+  const SHOW_REPERTOIRE_BUILD = 87
+  const SHOW_REPERTOIRE_DRILL = 88
+  const SHOW_REPERTOIRE_PRACTICE = 89
+  const SHOW_REPERTOIRE_TREE = 90
+  const SHOW_REPERTOIRE_EXPORT = 91
+  const SHOW_MY_GAMES = 92
+  const SHOW_MY_GAMES_ANALYSIS = 93
+  const SHOW_LEARN_WITH_COACH = 94
+  const SHOW_WHATS_NEW = 95
+  const SHOW_OPENING_TRAINER = 96      // the opening trainer (PGN repertoire, by voice)
+  const puzzleExercise = ref("puzzles")           // which puzzle exercise: puzzles (more to come)
 
   const showState = ref(SHOW_START_ASR)
 
   const currentUrl = window.location.href;
   //console.log("**** CURRENT URL ",currentUrl)
    const urlParams =  new URLSearchParams(window.location.search)
+  // ?preview=on / ?preview=off: show or hide the features not public yet (on this device)
+  if (urlParams.get("preview") == "on" || urlParams.get("preview") == "off")
+    connectionStore.setPreview(urlParams.get("preview") == "on")
+  // Testing eSpeak (a line with no cloud clip), on this device until turned off:
+  // ?espeak=all (every line), ?espeak=half (about half the lines), ?espeak=off
+  const ESPEAK_TEST_KEY = "espeakTest"
+  if (["all", "half"].includes(urlParams.get("espeak")))
+    localStorage.setItem(ESPEAK_TEST_KEY, urlParams.get("espeak"))
+  else if (urlParams.get("espeak") == "off")
+    localStorage.removeItem(ESPEAK_TEST_KEY)
+  const espeakTest = localStorage.getItem(ESPEAK_TEST_KEY)
   //console.log("***** URL Parameters",urlParams)
 
   var urlAction = null
@@ -485,8 +693,15 @@
       localStorage.setItem("url_" + key,value)
     }
     // back from the Lichess sign-in page (?code=...&state=...): finish it on the Lichess Connect screen
+    if (urlAction == null && isReturnFromDropbox())
+      urlAction = DROPBOX_RETURN_ACTION
     if (urlAction == null && isReturnFromLichess())
       urlAction = LICHESS_RETURN_ACTION
+    // ?play=<lichess user>: an invite to play that user (composables/lichessInvite.js)
+    if (urlAction == null && isLichessUsername(urlParams.get("play"))) {
+      setLichessInvite(urlParams.get("play"))
+      urlAction = LICHESS_INVITE_ACTION
+    }
 
     // ?a=server / ?a=standalone switch between the hosted version and the one
     // that works on the device alone, in development only (a production build
@@ -517,10 +732,10 @@
   var recognizer = null
   // Vosk must be told the rate the audio really arrives at, which is the AudioContext's
   // (often 44100, sometimes lower over Bluetooth). A fixed 48000 made Vosk hear 44.1 kHz
-  // audio as slowed down, which hurt recognition.
+  // audio as slowed down, which hurt recognition. Below 16 kHz (a Bluetooth hands-free
+  // microphone, as in a car) Vosk hears nothing, so recognizer-processor.js raises the
+  // audio to 16 kHz, and the recognizer is made for that.
   function recognizerSampleRate() {
-    // below 16 kHz (a Bluetooth hands-free microphone) recognizer-processor.js
-    // raises the audio to 16 kHz, so the recognizer is made for that
     return Math.max(audioContext?.sampleRate || 48000, 16000)
   }
   var mediaStream = null
@@ -530,7 +745,6 @@
   var audioContext = null
   var microphoneIsMuted = false
   const currentWordlist = ref("")
-  const wordsSaidNative = ref("")     // what the recognizer heard, untranslated
   var voskModel = null
   var isInitialized = false  // ← add this flag
 
@@ -555,6 +769,9 @@
     //console.log("*** microphone mute state", muteMicrophone)
   }
 
+  // Each entry: { url, text, lang, forOpponent }. url is the clip; with no url (the
+  // server has no clip and doesn't make new ones) the text is spoken with the device's
+  // voice, and so is a clip that won't play (sayInstead).
   var whatToSayStack = []
 
   function audioStartedPlaying(event) {
@@ -590,8 +807,20 @@
       console.warn("AUDIO PROBLEM:", problem, whatToSayStack[0])
       // report to Honeybadger (production only) so failures on users' phones show up
       honeybadger?.notify(new Error("Audio clip did not play: " + problem), {
-        context: { clip: whatToSayStack[0], userAgent: navigator.userAgent }
+        context: { clip: whatToSayStack[0]?.url, userAgent: navigator.userAgent }
       })
+      // a clip that never started: say its words another way, each tried once: a cloud
+      // clip -> eSpeak -> the device's voice (speakFirstElementInStack)
+      const item = whatToSayStack[0]
+      if (item && item.url && problem != "stalled while playing") {
+        if (item.espeakUrl) {
+          URL.revokeObjectURL(item.espeakUrl)
+          item.espeakUrl = null
+        }
+        item.url = null
+        speakFirstElementInStack()
+        return
+      }
     }
     audioEnded()
   }
@@ -599,10 +828,17 @@
   function audioEnded(event) {
     //console.log("*********************************. AUDIO ENDED")
     const justPlayed = whatToSayStack.shift()
+    if (justPlayed?.espeakUrl)
+      URL.revokeObjectURL(justPlayed.espeakUrl)
     if (whatToSayStack.length >= 1)
       speakFirstElementInStack()
-    else
+    else {
       setMicrophoneState(false)
+      if (RELEASE_MIC_FOR_SPEECH) {
+        reopenTries = 0
+        setTimeout(reopenWhenQuiet, 150)
+      }
+    }
   }
 
   function attemptAudioResume() {
@@ -612,8 +848,44 @@
     });
   }
 
+  // A line with no clip is made by eSpeak (espeakVoice.js) and played like a clip;
+  // the device's voice (sayInstead) only if eSpeak can't load or is too slow the
+  // first time (ESPEAK_WAIT_MS: it downloads once, about 18 MB).
+  const ESPEAK_WAIT_MS = 6000
+  var espeakFailureReported = false
+
   function speakFirstElementInStack() {
-    const location = whatToSayStack[0]
+    const item = whatToSayStack[0]
+    if (!item.url) {
+      const token = ++clipToken
+      clearClipWatchdog()
+      if (!item.espeakTried && item.text) {
+        item.espeakTried = true
+        const late = new Promise((_, reject) => setTimeout(() => reject(new Error("eSpeak too slow")), ESPEAK_WAIT_MS))
+        Promise.race([espeakWavUrl(item.text, item.lang, item.forOpponent), late])
+          .then((url) => {
+            if (token !== clipToken || whatToSayStack[0] !== item) {
+              URL.revokeObjectURL(url)
+              return
+            }
+            item.url = item.espeakUrl = url
+            speakFirstElementInStack()             // plays it like a clip; if it won't play, the device's voice
+          })
+          .catch((error) => {
+            if (!espeakFailureReported) {
+              espeakFailureReported = true
+              honeybadger?.notify(new Error("eSpeak could not speak: " + error.message), {
+                context : { userAgent : navigator.userAgent } })
+            }
+            if (token === clipToken && whatToSayStack[0] === item)
+              sayInstead(item, () => finishClip(token))
+          })
+        return
+      }
+      sayInstead(item, () => finishClip(token))
+      return
+    }
+    const location = item.url
 
     // audioContext.resume().then(() => {
     //   console.log("attempt to resume",audioContext.state)
@@ -667,24 +939,86 @@
       */
   }
 
-  function processMp3JsonResponse (json) {
-    //console.log(" mp3 callback",json)
+  // The pieces of a text, as get_mp3_tab.php splits it (tabs; blank pieces skipped)
+  const piecesOf = (text) => text.split("\t").map((t) => t.trim()).filter((t) => t != "")
 
-    if (json.hasOwnProperty('error') || typeof json['locations'] != "string") {
-      console.log("*********************** MP3 ERROR ***************",json)
-      return;
+  // request: { text, lang, forOpponent, answered } for the request this answers.
+  // An error, or no answer at all (MP3_ANSWER_TIMEOUT_MS), says the text with the
+  // device's voice; a location of "" (no clip, none made) says that piece so.
+  function processMp3JsonResponse (json, request) {
+    // ?espeak=all / half: as if the server had no clip for the line
+    if (espeakTest && json && typeof json.locations == "string" && (espeakTest == "all" || Math.random() < 0.5))
+      json = { ...json, locations : json.locations.replace(/[^\t]+/g, "") }
+    //console.log(" mp3 callback",json)
+    if (request) {
+      if (request.answered)
+        return                       // too late: already said with the device's voice
+      request.answered = true
+      clearTimeout(request.timer)
     }
+
+    const bad = json == null || json.hasOwnProperty('error') || typeof json['locations'] != "string"
+    if (bad)
+      console.log("*********************** MP3 ERROR ***************",json)
+    if (bad && !request)
+      return
 
     const urlBase = "https://www.verbalchess.fun/"
-    const directory = json['dir']
-    const locations = json['locations'].split("\t")
+    const directory = bad ? "" : json['dir']
+    const locations = bad ? [] : json['locations'].split("\t")
+    const texts = (!bad && typeof json['texts'] == "string") ? json['texts'].split("\t") :
+                  request ? piecesOf(request.text) : []
+    const count = bad ? texts.length : locations.length
+    const wasEmpty = whatToSayStack.length == 0
 
-    for (var i=0; i < locations.length; i++) {
-      const url =  urlBase + directory + locations[i]
-      whatToSayStack.push(url)
+    for (var i=0; i < count; i++) {
+      const location = bad ? "" : locations[i]
+      whatToSayStack.push({ url : location ? urlBase + directory + location : null,
+                            text : texts[i] || "", lang : request?.lang || "", name : request?.name || "",
+                            forOpponent : request?.forOpponent })
     }
-    if (whatToSayStack.length == locations.length)
+    if (wasEmpty && whatToSayStack.length > 0)
       speakFirstElementInStack()
+  }
+
+  // ---- the device's voice for a line with no clip: on Android, inside the app, its
+  // own text to speech (Android's WebView can't speak); elsewhere the browser's voices
+  const MP3_ANSWER_TIMEOUT_MS = 3000
+  const inAndroidApp = () => localStorage.getItem("url_a") == "android" && typeof(Android) != "undefined"
+  var androidSpeechId = 0
+  const androidSpeechWaiting = new Map()       // id -> finished()
+  window.androidSpeech = (id, event) => {
+    if (event == "start") {
+      setMicrophoneState(true)
+      return
+    }
+    const finished = androidSpeechWaiting.get(String(id))
+    androidSpeechWaiting.delete(String(id))
+    setMicrophoneState(false)
+    if (finished)
+      finished()
+  }
+
+  function sayInstead(item, finished) {
+    let done = false
+    const finish = () => { if (!done) { done = true; finished() } }
+    if (!item.text) {
+      finish()
+      return
+    }
+    if (inAndroidApp()) {
+      const id = String(++androidSpeechId)
+      androidSpeechWaiting.set(id, finish)
+      setTimeout(finish, Math.min(20000, 2500 + 150 * item.text.length))   // in case no answer comes
+      Android.AndroidMessage("SPEAK", JSON.stringify({ id, text : item.text, lang : item.lang }))
+      return
+    }
+    if (IS_APPLE_MOBILE) {
+      startSpeechOnApple()
+      speakWithDeviceVoice(item.text, item.lang, item.name, item.forOpponent, () => { speechFinished(); finish() })
+    }
+    else
+      speakWithDeviceVoice(item.text, item.lang, item.name, item.forOpponent, finish)
   }
 
   // https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay
@@ -700,9 +1034,39 @@
       language : (usePlayerVoice) ? connectionStore.getPlayerMp3Lang : connectionStore.getOpponentMp3Lang ,
       text : whatToSay
     }
-    
-    //console.log("**************** get mp3 formdata",formData)
-    useGetData("get_mp3_tab.php", formData,processMp3JsonResponse)
+    requestMp3(formData, !usePlayerVoice)
+  }
+
+  // Asks get_mp3_cached.php for the clips: only clips already made, so an answer is
+  // quick; with none in MP3_ANSWER_TIMEOUT_MS the line is said by the system voice. The
+  // hosted version asks through its own /redirect.php; standalone (on
+  // verbalchess.github.io) asks ChessVis directly, as chessvisImport.js does.
+  // A piece without a clip is said by the system voice of the same side (player or
+  // opponent), as chosen in Select Voices.
+  const MP3_SERVER = "https://www.chessvis.com/"
+  function systemVoice(forOpponent) {
+    const name = forOpponent ? connectionStore.getSystemOpponentName : connectionStore.getSystemPlayerName
+    const lang = forOpponent ? connectionStore.getSystemOpponentLang : connectionStore.getSystemPlayerLang
+    return { name, lang : lang || connectionStore.languageInUse }
+  }
+  var espeakPreloaded = false
+  function requestMp3(formData, forOpponent) {
+    if (!espeakPreloaded) {                        // ready before the first line with no clip
+      espeakPreloaded = true
+      setTimeout(preloadEspeak, 2000)
+    }
+    const system = systemVoice(forOpponent)
+    const request = { text : formData.text, lang : system.lang, name : system.name, forOpponent, answered : false }
+    request.timer = setTimeout(() => processMp3JsonResponse({ error : "no answer" }, request), MP3_ANSWER_TIMEOUT_MS)
+    if (connectionStore.getUseServer) {
+      useGetData("get_mp3_cached.php", formData, (json) => processMp3JsonResponse(json, request))
+      return
+    }
+    const fields = { vendor : formData.vendor, voice : formData.voice, language : formData.language, text : formData.text }
+    fetch(MP3_SERVER + "get_mp3_cached.php", { method : "POST", body : new URLSearchParams(fields) })
+      .then((response) => response.json())
+      .then((json) => processMp3JsonResponse(json, request))
+      .catch(() => processMp3JsonResponse({ error : "no answer" }, request))
   }
 
   function voiceAddMicrophoneSupport(msg) {
@@ -729,40 +1093,54 @@
     }
   }
 
+  const cloudVoicesOn = () => connectionStore.getSpeechSource == "cloud"
+
   // used by select voice to play voice without it being assigned to player or opponent
+  // Touch only (Use Voice: No): nothing is said and nothing listened to
+  const voiceIsOn = () => connectionStore.getUseVoice != "no"
+
   function stringToSpeakFromSelectVoice(whatToSay,lang,name,vendor) {
+    if (!voiceIsOn())
+      return
 
     if (vendor == DEVICE_VENDOR) {       // one of this device's own voices
       speakDeviceVoice(whatToSay, lang, name, false)
       return
     }
 
-    var formData = {
-      vendor : vendor,
-      voice : name ,
-      language : lang ,
-      text : whatToSay
-    }
-    
-    //console.log("**************** get mp3 formdata",formData)
-    useGetData("get_mp3_tab.php", formData,processMp3JsonResponse)
+    requestMp3({ vendor : vendor, voice : name, language : lang, text : whatToSay }, false)
   }
 
-  function stringToSpeak(usePlayerVoice,whatToSay) {
-    console.log("********** STRING",usePlayerVoice,whatToSay,audioContext?.state)
+  // Puzzles, Openings and Visualization say nothing for now, while Henry decides
+  // what should be spoken there: each screen still asks for its lines, and they're
+  // dropped here, except an answer to something the player asked for (Describe,
+  // Repeat), which the screen marks with asked. To bring a line back, pass asked
+  // (true) where the screen says it, or take its screen out of this list.
+  const QUIET_SCREENS = [SHOW_VISUALIZATION_MENU, SHOW_WHO_GUARDS_WHOM, SHOW_STATIC_BOARD, SHOW_MOVE_FOLLOWING,
+        SHOW_PUZZLES, SHOW_PUZZLE_MENU, SHOW_PUZZLE_HISTORY,
+        SHOW_EXPLORER, SHOW_OPENINGS_MENU, SHOW_REPERTOIRES, SHOW_REPERTOIRE_BUILD, SHOW_REPERTOIRE_DRILL,
+        SHOW_REPERTOIRE_PRACTICE, SHOW_REPERTOIRE_TREE, SHOW_REPERTOIRE_EXPORT, SHOW_MY_GAMES, SHOW_MY_GAMES_ANALYSIS]
 
-    // Standalone: the device's own voices, since the server's clips aren't
-    // available. A device voice chosen in Select Voices is used; otherwise
-    // the language's first voice for the player and second for the opponent.
-    if (!connectionStore.getUseServer) {
-      const vendor = usePlayerVoice ? connectionStore.getPlayerMp3Vendor : connectionStore.getOpponentMp3Vendor
-      const name = usePlayerVoice ? connectionStore.getPlayerMp3Name : connectionStore.getOpponentMp3Name
-      const lang = usePlayerVoice ? connectionStore.getPlayerMp3Lang : connectionStore.getOpponentMp3Lang
-      speakDeviceVoice(whatToSay, lang, (vendor == DEVICE_VENDOR) ? name : "", !usePlayerVoice)
+  function stringToSpeak(usePlayerVoice,whatToSay,asked) {
+    console.log("********** STRING",usePlayerVoice,whatToSay,asked ? "(spoken on a quiet screen)" : "",audioContext?.state)
+    if (!voiceIsOn())
+      return
+    if (!asked && QUIET_SCREENS.includes(showState.value)) {
+      console.log("********** (quiet screen, not spoken)", whatToSay)
       return
     }
 
-    audioContext.resume().then(() => {
+    // Cloud voices (the server's recordings, the same in every browser and in the apps)
+    // or the system voices (the device's own), as chosen in Select Voices (cloud unless
+    // changed there). A system voice not chosen is
+    // the language's first voice for the player and second for the opponent.
+    if (!cloudVoicesOn()) {
+      const system = systemVoice(!usePlayerVoice)
+      speakDeviceVoice(whatToSay, system.lang, system.name, !usePlayerVoice)
+      return
+    }
+
+    audioContext?.resume().then(() => {
       console.log("***************************attempt to resume in string to speak",audioContext.state)
     });
 
@@ -787,26 +1165,15 @@
   var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
   var microphoneReleased = false     // released for speech, to be reopened
 
-  // Car mode (opening trainer): with a Bluetooth hands-free, releasing the
-  // microphone switches the car between its call and music modes, and the car
-  // then starts other media apps. So in car mode the microphone stays open.
-  const SPEECH_DELAY_AFTER_SWITCH_MS = 400
-
-  function releaseMicForSpeech() {
-    return RELEASE_MIC_FOR_SPEECH && !isCarMode()
-  }
-
   function startSpeechOnApple() {
     phrasesSpeaking++
-    if (releaseMicForSpeech())
-      return pauseMicrophoneForSpeech()
-    return false
+    if (RELEASE_MIC_FOR_SPEECH)
+      pauseMicrophoneForSpeech()
   }
 
-  // true when it switched the audio session, which takes iOS a moment
   function pauseMicrophoneForSpeech() {
     if (microphoneReleased || mediaStream == null)
-      return false
+      return
     microphoneReleased = true
     if (micSourceNode)
       micSourceNode.disconnect()
@@ -814,7 +1181,6 @@
     mediaStream.getTracks().forEach((track) => track.stop())
     mediaStream = null
     setAudioSessionType('playback')
-    return true
   }
 
   function speechFinished() {
@@ -824,7 +1190,7 @@
     // a moment's pause, in case the next phrase follows straight on
     setTimeout(() => {
       if (phrasesSpeaking == 0 && !speechSynthesis.speaking) {
-        if (microphoneReleased)
+        if (RELEASE_MIC_FOR_SPEECH)
           reopenMicrophoneAfterSpeech()
         else
           repairMicrophoneAfterSpeech()
@@ -854,9 +1220,20 @@
     }
   }
 
+  // Opening the microphone can fail while iOS is switching Bluetooth headphones
+  // between music (A2DP) and call (hands-free) mode. Before, a failure waited for the
+  // next system-voice phrase to try again, which never came with the cloud voices, so
+  // the microphone stayed closed until the app was restarted. Now it tries again
+  // itself, a little later each time (REOPEN_RETRY_MS), as long as nothing is speaking.
+  const REOPEN_RETRY_MS = [500, 1000, 2000, 4000, 8000]
+  var reopenTries = 0
+  var reopenTimer = null
+
   async function reopenMicrophoneAfterSpeech() {
     if (!microphoneReleased)
       return
+    clearTimeout(reopenTimer)
+    reopenTimer = null
     microphoneReleased = false
     try {
       mediaStream = await openMicrophone()
@@ -864,16 +1241,27 @@
       if (audioContext && recognizerNode) {
         micSourceNode = audioContext.createMediaStreamSource(mediaStream)
         micSourceNode.connect(recognizerNode)
-        attachMicAnalyser()
-        await matchAudioContextToMicrophone()
       }
       else
         await restartVosk()          // no recognizer to reconnect to yet
+      reopenTries = 0
     } catch (error) {
       console.error("reopen microphone after speech", error)
-      lastReopenResult = "error " + (error?.name || "") + " " + (error?.message || error)
-      microphoneReleased = true      // tried again shortly (see the check below)
+      microphoneReleased = true
+      if (reopenTries < REOPEN_RETRY_MS.length) {
+        honeybadger?.notify(new Error("Microphone did not reopen after speech: " + error.name), {
+          context: { try : reopenTries + 1, userAgent : navigator.userAgent }
+        })
+        reopenTimer = setTimeout(reopenWhenQuiet, REOPEN_RETRY_MS[reopenTries++])
+      }
     }
+  }
+
+  // reopens a released microphone, unless a system-voice phrase is still speaking
+  // (its end reopens it); also after cloud clips, which never release it themselves
+  function reopenWhenQuiet() {
+    if (microphoneReleased && phrasesSpeaking == 0 && !speechSynthesis.speaking)
+      reopenMicrophoneAfterSpeech()
   }
 
   // Every phrase in a device voice goes through here (moves, the welcome, the
@@ -881,11 +1269,8 @@
   // released for it and reopened afterwards.
   function speakDeviceVoice(text, lang, name, forOpponent) {
     if (IS_APPLE_MOBILE) {
-      // after switching the audio session (or Bluetooth mode), wait a moment
-      // so the first word is not cut off while the speaker comes on
-      const switched = startSpeechOnApple()
-      const delay = switched ? SPEECH_DELAY_AFTER_SWITCH_MS : 0
-      setTimeout(() => speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished), delay)
+      startSpeechOnApple()
+      speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished)
     }
     else
       speakWithDeviceVoice(text, lang, name, forOpponent)
@@ -920,8 +1305,6 @@
       const source = audioContext.createMediaStreamSource(mediaStream);
       source.connect(recognizerProcessor);
       micSourceNode = source
-      attachMicAnalyser()
-      await matchAudioContextToMicrophone()
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate);
 
@@ -1096,6 +1479,42 @@
       // Implement error handling or recovery logic here
     };
     console.log("audio context",audioContext)
+    audioContext.onstatechange = audioContextStateChanged
+  }
+
+  // iPhone: another sound taking over (the device's voice, a call, Siri, an app switch)
+  // interrupts the page's audio: the microphone stops (its symbol goes) and a clip fades
+  // out, until the page gets a tap ("interrupted" or "suspended"; tapping the player on
+  // the lock screen did it). Started again here as soon as possible: when the page is
+  // back in sight, and at the next tap anywhere.
+  var interruptionReported = false
+  function audioContextStateChanged() {
+    const state = audioContext?.state
+    console.log("AudioContext state:", state)
+    if (state == "running" || state == "closed")
+      return
+    if (!interruptionReported && connectionStore.getAudioCanBeHeard) {
+      interruptionReported = true
+      honeybadger?.notify(new Error("Microphone audio interrupted: " + state), {
+        context : { userAgent : navigator.userAgent, visibility : document.visibilityState } })
+    }
+    resumeAudioContextSoon()
+  }
+  function resumeAudioContextSoon() {
+    const resume = () => {
+      if (!audioContext || audioContext.state == "running" || audioContext.state == "closed")
+        return
+      audioContext.resume().catch(() => {})
+      const player = document.getElementById("myAudio")
+      if (player && player.src && player.paused && !player.ended && whatToSayStack.length > 0)
+        player.play().catch(() => {})            // the clip that faded out
+    }
+    resume()                                     // without a tap this may not be allowed
+    document.addEventListener("pointerdown", resume, { once : true, capture : true })
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState == "visible")
+        resume()
+    }, { once : true })
   }
 
   function startAudioContext() {
@@ -1108,8 +1527,8 @@
     // save the word list if need to restart
     currentWordlist.value = wordList
     console.log("***************************  new word list",wordList)
-    // words written "=word" are the device language's own words and go to
-    // the recognizer as they are (the opening trainer's nomenclature)
+    // words written "=word" are the device language's own words and go to the
+    // recognizer as they are (the opening trainer's Spanish nomenclature)
     const rawWords = wordList.split(" ").filter((w) => w.startsWith("=")).map((w) => w.slice(1))
     const englishWords = wordList.split(" ").filter((w) => !w.startsWith("=")).join(" ")
     const translatedWordlist = [translateEnglishWords(englishWords,true)].concat(rawWords).join(" ").trim()
@@ -1172,8 +1591,6 @@
       const source = audioContext.createMediaStreamSource(mediaStream)
       source.connect(recognizerProcessor)
       micSourceNode = source
-      attachMicAnalyser()
-      await matchAudioContextToMicrophone()
 
       console.log("AudioContext Sample Rate:", audioContext.sampleRate)
 
@@ -1221,6 +1638,16 @@
                   wordsSaidTrigger.value++
                   //console.log("text sent back",wordsSaid.value)
           }
+    }
+
+  // development only (vite dev server): hand the screen words as if the recognizer
+  // had heard them, for testing voice commands without a microphone:
+  // window.verbalHeard("command scroll down")
+  if (import.meta.env.DEV)
+    window.verbalHeard = (text) => {
+      wordsSaidNative.value = text
+      wordsSaid.value = translateForeignWords(text)
+      wordsSaidTrigger.value++
     }
 
   async function restartVosk() {
@@ -1291,12 +1718,30 @@
   // });
 
   // the account and subscription screens need the server
+  // the main menu shows the tour the first time (MainMenuView checkForForceTour), so it
+  // opens first then. (Not after a new version any more: the "what's new" tour is off,
+  // and the version it would have recorded is never saved, so the app would always open
+  // on the main menu.)
+  function mainMenuTourDue() {
+    return connectionStore.getSeenTour != "y"
+  }
+
   const SERVER_ONLY_SCREENS = [ "/login", "/logoff", "/register", "/cancel", "/delete_account", "/subscribe" ]
+  // Puzzles, Visualization, Openings and Learn With Coach are only in Standalone
+  // (the server version links to it)
+  const STANDALONE_ONLY_SCREENS = [ "/puzzlemenu", "/puzzlehistory", "/puzzles/puzzles", "/puzzles/timed",
+        "/puzzles/visualized", "/puzzles/blindfold", "/visualizationmenu", "/whoguardswhom", "/staticboard",
+        "/movefollowing", "/movefollowing/beginning", "/movefollowing/random", "/movefollowing/specific",
+        "/openingsmenu", "/explorer", "/repertoires", "/repertoirebuild", "/repertoiretree", "/repertoiredrill",
+        "/repertoirepractice", "/repertoireexport", "/mygames", "/mygamesanalysis", "/learnwithcoach" ]
 
   function whereNext(destination) {
     //console.log("******* Destination ",destination)
     if (!connectionStore.getUseServer && SERVER_ONLY_SCREENS.includes(destination))
       destination = "/"         // standalone has no accounts or subscriptions: the main menu
+    if (connectionStore.getUseServer && STANDALONE_ONLY_SCREENS.includes(destination))
+      destination = "/"
+    rememberScreen(destination)
     switch (destination) {
       case "initAudio" :
         startAudioContext();
@@ -1318,6 +1763,12 @@
         console.log("*** ASR is done ****")
         mainScreenMessage.value = ""
         if (urlAction == null) {
+          // voice off: back to the screen it was left on (the main menu when its tour is due)
+          const resume = voiceIsOn() || mainMenuTourDue() ? "/" : screenToResume()
+          if (resume != "/") {
+            whereNext(resume)
+            return
+          }
           showState.value = SHOW_MAIN
           break
         }
@@ -1337,6 +1788,16 @@
             showState.value = SHOW_LICHESS_CONNECT
             break
 
+          // ?play=<lichess user>: the challenge screen, or Lichess Connect first
+          case LICHESS_INVITE_ACTION :
+            whereNext(lichessInviteDestination())
+            break
+
+          // back from Dropbox (see composables/dropboxSync.js): the data page finishes connecting
+          case "dropbox_connected" :
+            showState.value = SHOW_DATA_MENU
+            break
+
           // need to keep these for the native versions to reset password and verify email
           case "emailverified" :
             showState.value = SHOW_EMAIL_VERIFIED
@@ -1353,11 +1814,43 @@
       case "/enginemenu" :
         showState.value = SHOW_ENGINE_MENU
         break
+      case "/visualizationmenu" :
+        showState.value = SHOW_VISUALIZATION_MENU
+        break
+      case "/whoguardswhom" :
+        showState.value = SHOW_WHO_GUARDS_WHOM
+        break
+      case "/staticboard" :
+        showState.value = SHOW_STATIC_BOARD
+        break
+      case "/movefollowing" :
+      case "/movefollowing/beginning" :
+      case "/movefollowing/random" :
+      case "/movefollowing/specific" :
+        moveFollowingSource.value = destination.split("/")[2] || "beginning"
+        showState.value = SHOW_MOVE_FOLLOWING
+        break
+      case "/puzzlemenu" :
+        showState.value = SHOW_PUZZLE_MENU
+        break
+      case "/puzzlehistory" :
+        showState.value = SHOW_PUZZLE_HISTORY
+        break
+      case "/whatsnew" :
+        showState.value = SHOW_WHATS_NEW
+        break
+      case "/puzzles/puzzles" :
+      case "/puzzles/timed" :
+      case "/puzzles/visualized" :
+      case "/puzzles/blindfold" :
+        puzzleExercise.value = destination.split("/")[2]
+        showState.value = SHOW_PUZZLES
+        break
       case "/verbalplay" :
         showState.value = SHOW_VERBAL_PLAY
         break
-      case "/repertoire" :
-        showState.value = SHOW_REPERTOIRE
+      case "/openingtrainer" :
+        showState.value = SHOW_OPENING_TRAINER
         break
       case "/friendplay" :
         showState.value = SHOW_FRIEND_PLAY
@@ -1376,6 +1869,42 @@
         break
       case "/voicesmenu" :
         showState.value = SHOW_VOICES_MENU
+        break
+      case "/datamenu" :
+        showState.value = SHOW_DATA_MENU
+        break
+      case "/explorer" :
+        showState.value = SHOW_EXPLORER
+        break
+      case "/openingsmenu" :
+        showState.value = SHOW_OPENINGS_MENU
+        break
+      case "/repertoires" :
+        showState.value = SHOW_REPERTOIRES
+        break
+      case "/repertoirebuild" :
+        showState.value = SHOW_REPERTOIRE_BUILD
+        break
+      case "/repertoiredrill" :
+        showState.value = SHOW_REPERTOIRE_DRILL
+        break
+      case "/repertoirepractice" :
+        showState.value = SHOW_REPERTOIRE_PRACTICE
+        break
+      case "/repertoiretree" :
+        showState.value = SHOW_REPERTOIRE_TREE
+        break
+      case "/repertoireexport" :
+        showState.value = SHOW_REPERTOIRE_EXPORT
+        break
+      case "/mygames" :
+        showState.value = SHOW_MY_GAMES
+        break
+      case "/mygamesanalysis" :
+        showState.value = SHOW_MY_GAMES_ANALYSIS
+        break
+      case "/learnwithcoach" :
+        showState.value = SHOW_LEARN_WITH_COACH
         break
       case "/selectlanguage" :
         showState.value = SHOW_SELECT_LANGUAGE
@@ -1564,7 +2093,10 @@
   };
 
   onMounted(() => {
-    
+    // the first time: the data already on this device goes into the change log;
+    // then sync with Dropbox, if this device is connected
+    startUserData().then(() => startAutoSync())
+
     document.addEventListener('visibilitychange', async () => {
       if (!isInitialized) 
         return  // ← skip if first init hasn't completed yet
@@ -1653,6 +2185,9 @@
       if (urlAction == "play" || urlAction == "android" || urlAction == "ios")
         startOnLandingPage = "no"
     }
+    // an invite link goes straight to the challenge, not the landing page
+    if (urlAction == LICHESS_INVITE_ACTION)
+      startOnLandingPage = "no"
     
     // once a user plays a game, the "startOn..." flag is set to "no"
     // and the user will start within the program
@@ -1661,6 +2196,12 @@
     // there are also two URL actions:  play & landing
     if (urlAction == "landing" || (startOnLandingPage == "yes" && runRequestFromLandingPage != "yes")) {
         showState.value = SHOW_NEW_LANDING_PAGE
+    }
+    else if (!voiceIsOn()) {
+      // touch only: no speech model, no microphone, straight in
+      connectionStore.setRunRequestFromLandingPage("no")
+      connectionStore.setAudioCanBeHeard(true)       // (no "enable audio" button on the main menu)
+      whereNext("/main_or_urlaction")
     }
     else {
       connectionStore.setRunRequestFromLandingPage("no")
@@ -1681,228 +2222,6 @@
   })
   
 
-
-  // development only: feed text as if the recognizer had heard it
-  if (import.meta.env.DEV)
-    window.__heard = (textNative) => {
-      const text = translateForeignWords(textNative)
-      wordsSaidNative.value = textNative
-      wordsSaid.value = text
-      wordsSaidTrigger.value++
-      return text
-    }
-
-  // **** Microphone over Bluetooth hands-free (opening trainer's car mode)
-  //
-  // A Bluetooth hands-free microphone runs at 16 or 8 kHz, while the
-  // AudioContext was made at the phone's own rate (usually 48 kHz) before the
-  // microphone was opened. When the two differ, rebuild the audio graph and
-  // the recognizer at the microphone's rate.
-  var micAnalyser = null
-  var micLevelData = null
-  var audioRebuilds = 0
-
-  function attachMicAnalyser() {
-    try {
-      micAnalyser = audioContext.createAnalyser()
-      micAnalyser.fftSize = 1024
-      micLevelData = new Float32Array(micAnalyser.fftSize)
-      micSourceNode.connect(micAnalyser)
-    } catch (e) {
-      micAnalyser = null
-      console.log("mic analyser", e)
-    }
-  }
-
-  function microphoneTrackRate() {
-    if (import.meta.env.DEV && window.__forceMicRate)
-      return window.__forceMicRate
-    try {
-      return mediaStream?.getAudioTracks()[0]?.getSettings()?.sampleRate || null
-    } catch (e) {
-      return null
-    }
-  }
-
-  async function matchAudioContextToMicrophone(force) {
-    const rate = microphoneTrackRate() || audioContext?.sampleRate
-    if (!rate || !audioContext || !voskModel || !recognizer || !mediaStream)
-      return
-    if (!force && rate == audioContext.sampleRate)
-      return
-    console.log("rebuilding the audio context", rate, audioContext.sampleRate, force ? "(stuck)" : "")
-    try {
-      try { micSourceNode?.disconnect() } catch (e) { /* already gone */ }
-      try { recognizerNode?.disconnect() } catch (e) { /* already gone */ }
-      try { await audioContext.close() } catch (e) { /* already closed */ }
-      audioContext = new AudioContext({ sampleRate : rate })
-      await audioContext.audioWorklet.addModule('recognizer-processor.js')
-
-      try { recognizer.remove() } catch (e) { /* older recognizer */ }
-      recognizer = new voskModel.KaldiRecognizer(recognizerSampleRate(), JSON.stringify(["",'[unk]']))
-      recognizer.setWords(true)
-      recognizer.on("result", handleResult)
-
-      const node = new AudioWorkletNode(audioContext, 'recognizer-processor',
-                                        { channelCount: 1, numberOfInputs: 1, numberOfOutputs: 1 })
-      channel = new MessageChannel()
-      voskModel.registerPort(channel.port1)
-      node.port.postMessage({ action: 'init', recognizerId: recognizer.id }, [ channel.port2 ])
-      node.connect(audioContext.destination)
-      recognizerNode = node
-      micSourceNode = audioContext.createMediaStreamSource(mediaStream)
-      micSourceNode.connect(node)
-      attachMicAnalyser()
-      await audioContext.resume()
-      newWordList(currentWordlist.value)
-      audioRebuilds++
-    } catch (e) {
-      console.error("rebuilding audio for the microphone's rate", e)
-    }
-  }
-
-  if (import.meta.env.DEV) {
-    window.__matchRate = matchAudioContextToMicrophone
-    window.__suspendAudio = () => audioContext.suspend()
-  }
-
-  // iOS may leave the AudioContext suspended (for instance after speaking
-  // over a Bluetooth hands-free), and then nothing reaches the recognizer.
-  // Every second: resume it; if it stays suspended, rebuild it.
-  var resumeTries = 0
-  var lastResumeResult = ""
-  var stuckSince = 0
-  var mutedSince = 0
-  var micReopens = 0
-  var lastReopenResult = ""
-  var releasedSince = 0
-  var quietSince = 0
-  var speechEndsMissed = 0
-  setInterval(async () => {
-    // a phrase whose end iOS never reported (seen over Bluetooth) would keep
-    // the microphone closed for ever: after 2 s of silence, count it as ended
-    if (phrasesSpeaking > 0 && !speechSynthesis.speaking) {
-      if (quietSince == 0)
-        quietSince = Date.now()
-      else if (Date.now() - quietSince > 2000) {
-        quietSince = 0
-        speechEndsMissed++
-        phrasesSpeaking = 1
-        speechFinished()
-        return
-      }
-    }
-    else
-      quietSince = 0
-    if (!audioContext || !recognizer || phrasesSpeaking > 0 || speechSynthesis.speaking) {
-      releasedSince = 0
-      return
-    }
-    // released for speech and not reopened (opening it failed): try again
-    if (microphoneReleased) {
-      if (releasedSince == 0)
-        releasedSince = Date.now()
-      else if (Date.now() - releasedSince > 3000) {
-        releasedSince = 0
-        micReopens++
-        await reopenMicrophoneAfterSpeech()
-        if (!microphoneReleased)
-          lastReopenResult = mediaStream?.getAudioTracks()[0]?.muted ? "muted" : "ok"
-      }
-      return
-    }
-    releasedSince = 0
-    // a microphone track that iOS keeps muted (or ended) delivers no sound:
-    // after a few seconds, open the microphone again
-    const track = mediaStream?.getAudioTracks()[0]
-    if (track && (track.muted || track.readyState != "live")) {
-      if (mutedSince == 0)
-        mutedSince = Date.now()
-      else if (Date.now() - mutedSince > 2500) {
-        mutedSince = 0
-        micReopens++
-        console.log("microphone muted, reopening")
-        try {
-          if (micSourceNode)
-            micSourceNode.disconnect()
-          micSourceNode = null
-          mediaStream.getTracks().forEach((t) => t.stop())
-          mediaStream = null
-          microphoneReleased = true
-          await reopenMicrophoneAfterSpeech()
-          lastReopenResult = mediaStream?.getAudioTracks()[0]?.muted ? "muted" : "ok"
-        } catch (e) {
-          lastReopenResult = "error " + (e?.message || e)
-        }
-        return
-      }
-    }
-    else
-      mutedSince = 0
-    if (audioContext.state == "running") {
-      stuckSince = 0
-      return
-    }
-    resumeTries++
-    if (stuckSince == 0)
-      stuckSince = Date.now()
-    try {
-      await Promise.race([audioContext.resume(),
-                          new Promise((resolve, reject) => setTimeout(() => reject(new Error("timeout")), 800))])
-      lastResumeResult = audioContext.state
-    } catch (e) {
-      lastResumeResult = "error " + (e?.message || e)
-    }
-    if (audioContext.state != "running" && Date.now() - stuckSince > 3000) {
-      stuckSince = Date.now()
-      try {
-        // a fresh microphone stream, then a fresh audio graph
-        mediaStream?.getTracks().forEach((t) => t.stop())
-        mediaStream = await openMicrophone()
-        await matchAudioContextToMicrophone(true)
-        lastResumeResult = "rebuilt " + audioContext.state
-      } catch (e) {
-        lastResumeResult = "rebuild error " + (e?.message || e)
-      }
-    }
-  }, 1000)
-
-  // any tap on the screen also resumes the audio (browsers allow it then)
-  document.addEventListener("touchend", () => {
-    if (audioContext && audioContext.state != "running")
-      audioContext.resume().catch(() => {})
-  }, { passive : true })
-
-  // read by the opening trainer's microphone check
-  window.__verbalMicInfo = () => {
-    let level = null
-    if (micAnalyser && micLevelData) {
-      micAnalyser.getFloatTimeDomainData(micLevelData)
-      let sum = 0
-      for (const v of micLevelData) sum += v * v
-      level = Math.sqrt(sum / micLevelData.length)
-    }
-    const track = mediaStream?.getAudioTracks()[0]
-    return {
-      device : track?.label || "",
-      trackState : track ? track.readyState + (track.muted ? " muted" : "") : "none",
-      trackRate : microphoneTrackRate(),
-      contextRate : audioContext?.sampleRate || null,
-      contextState : audioContext?.state || "none",
-      released : microphoneReleased,
-      rebuilds : audioRebuilds,
-      resumeTries,
-      resumeResult : lastResumeResult,
-      micReopens,
-      reopenResult : lastReopenResult,
-      phrases : phrasesSpeaking,
-      speaking : speechSynthesis.speaking,
-      speechEndsMissed,
-      carMode : isCarMode(),
-      level,
-      heard : wordsSaidNative.value,
-    }
-  }
 </script>
 
 <style>

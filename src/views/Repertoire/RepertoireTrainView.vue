@@ -5,8 +5,6 @@
                @topline-click="toplineClick"/>
       <div :style="styleMiddle">
 
-        <div v-if="micCheck" class="mic-check" :class="{ 'text-dark' : isDark, 'text-light' : !isDark }">{{ micCheckText }}</div>
-
         <!-- choose what to train -->
         <div v-if="showState == SHOW_MENU" class="rep-menu" :class="{ 'text-dark' : isDark, 'text-light' : !isDark }">
           <ion-list>
@@ -78,7 +76,6 @@
            calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
   import { trainerText } from '@/composables/repertoireTranslations.js'
   import { parseSpanishMove, SPANISH_MOVE_WORDS } from '@/composables/spanishMoves.js'
-  import { isCarMode, setCarMode, startCarAudio, stopCarAudio, updateCarTitle } from '@/composables/carAudio.js'
   import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
            loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
            loadTrainerOptions, saveTrainerOptions } from '@/composables/repertoireTrainer.js'
@@ -132,32 +129,7 @@
 
   const menuItems = ref([])
 
-  // microphone check: device, rates and input level, shown at the top
-  const micCheck = ref(options.micCheck === true)
-  const micCheckText = ref("")
-  var micCheckTimer = null
-  function setMicCheck(on) {
-    micCheck.value = on
-    options.micCheck = on
-    saveTrainerOptions(options)
-    buildMenu()
-    runMicCheck()
-  }
-  function runMicCheck() {
-    if (micCheckTimer) { clearInterval(micCheckTimer); micCheckTimer = null }
-    if (!micCheck.value) return
-    micCheckTimer = setInterval(() => {
-      const i = window.__verbalMicInfo ? window.__verbalMicInfo() : null
-      if (!i) { micCheckText.value = "—"; return }
-      const bars = i.level == null ? "nivel ?" : "nivel " + i.level.toFixed(3) + " " + "▮".repeat(Math.min(20, Math.round(Math.sqrt(i.level) * 40)))
-      micCheckText.value = (i.device || "mic") + " · " + i.trackState + " · " + (i.trackRate || "?") + " Hz / " +
-        (i.contextRate || "?") + " Hz " + i.contextState + (i.released ? " · released" : "") +
-        (i.rebuilds ? " · rebuilt " + i.rebuilds : "") +
-        (i.resumeTries ? " · resume " + i.resumeTries + " " + i.resumeResult : "") +
-        ((i.micReopens || i.reopenResult) ? " · reopen " + i.micReopens + " " + i.reopenResult : "") + " · " + bars + " · habla " + i.phrases + (i.speaking ? "*" : "") +
-        (i.speechEndsMissed ? " · fin perdido " + i.speechEndsMissed : "") + " · coche " + (i.carMode ? "sí" : "no") + " · v7" + (i.heard ? " · «" + i.heard + "»" : "")
-    }, 300)
-  }
+
   function buildMenu() {
     const lines = repertoire.lines
     const items = []
@@ -169,8 +141,7 @@
     const all = setSummary(lines, progress)
     items.push({ key : "mistakes", label : T.reviewMistakes, detail : T.mistakesDetail(all.mistakes) })
     items.push({ key : "order", label : options.order == "random" ? T.orderRandom : T.orderSequence, detail : T.orderDetail })
-    items.push({ key : "car", label : T.carMode(isCarMode()), detail : T.carModeDetail })
-    items.push({ key : "mic", label : T.micCheck(micCheck.value), detail : T.micCheckDetail })
+
     menuItems.value = items
     hasCustom.value = repertoire.custom
     repertoireSourceText.value = repertoire.custom ? T.loaded(repertoire.name, lines.length) : T.noRepertoire
@@ -303,10 +274,9 @@
   watch(() => windowSizeStore.getWindowSize, () => updateWidthHeights())
   onMounted(() => {
     updateWidthHeights()
-    runMicCheck()
     say(repertoire.lines.length ? T.sayWelcome : T.sayWelcomeEmpty, false)
   })
-  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer); if (micCheckTimer) clearInterval(micCheckTimer); stopCarAudio() })
+  onUnmounted(() => { if (pendingTimer) clearTimeout(pendingTimer) })
 
   // ---- menu actions
 
@@ -317,14 +287,6 @@
         break
       case "order" :
         setOrder(options.order == "random" ? "sequence" : "random")
-        break
-      case "mic" :
-        setMicCheck(!micCheck.value)
-        break
-      case "car" :
-        setCarMode(!isCarMode())
-        buildMenu()
-        say(isCarMode() ? T.carOn : T.carOff, false)
         break
     }
   }
@@ -360,15 +322,12 @@
     wordlist.value = wordlistTrain
     emit("word-list", wordlist.value)
     updateWidthHeights()
-    // (the silent "Now Playing" sound made the car switch to music mode,
-    // with no microphone and no voice, so it is no longer started)
     nextLine(null)
   }
 
   function backToMenu() {
     if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
     waitingForPlayer = false
-    stopCarAudio()
     showState.value = SHOW_MENU
     toolbarElements.value = TB_MENU
     toolbarTrigger.value++
@@ -405,7 +364,6 @@
     setPosition(INITIAL_FEN, null)
     const colorName = T.colorName(myColor)
     playTitle.value = colorName + " " + l.num
-    updateCarTitle(playTitle.value)
     // spoken: nothing about the line itself; "Next line." between lines,
     // then "Your move." with White, or White's first move with Black
     const intro = prefix ? prefix + " " : ""
@@ -708,20 +666,11 @@
 
   // test hook (development only): feed recognised text without a microphone
   if (import.meta.env.DEV)
-    window.__repertoireSay = (text) => processWords(text)
+    window.__trainerSay = (text) => processWords(text)
 </script>
 
 <style scoped>
-.mic-check {
-  position: absolute;
-  bottom: 0px;
-  left: 0px;
-  right: 0px;
-  z-index: 10;
-  font-size: 13px;
-  padding: 4px 8px;
-  background: rgba(127,127,127,0.25);
-}
+
 .rep-menu {
   height: 100%;
   overflow-y: auto;

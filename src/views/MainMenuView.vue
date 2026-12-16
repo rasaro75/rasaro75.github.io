@@ -30,13 +30,16 @@
           <ion-label class="ion-text-wrap">
             <p>{{ safariTipText }}</p>
           </ion-label>
-          <ion-button slot="end" size="small" @click="dismissSafariTip">{{ translateEnglishWords("OK") }}</ion-button>
+          <ion-button slot="end" size="small" @click="dismissSafariTip">{{ translatePhrase("OK") }}</ion-button>
         </ion-item>
         <ion-item v-show="!audioCanBeHeard" class="enable-audio-item" aria-live="polite">
           <ion-button expand="block" size="medium" :disabled="disableAudioCanBeHeard" @click="sayWelcomeMp3(false)">
             <span class="ion-text-wrap">{{ enableSpeechButton }}</span>
           </ion-button>
         </ion-item>
+        <!-- voice off: big tiles to tap, as Chessvis AI; voice on: the list -->
+        <MenuTiles remember="main" v-if="!voiceOn" :items="mainTiles" tone="red" @pick="mainTilePicked" />
+        <template v-if="voiceOn">
         <ion-item>
           <ion-label @click="onClick('/accountmenu')">
             {{ youLoginRegisterText }}
@@ -52,9 +55,37 @@
             {{ playEnginesString }}
           </ion-label>
         </ion-item>
+        <!-- public from 4.0 (they were behind ?preview=on).
+             Visualization, Puzzles, Openings and Learn With Coach are only in Standalone (the new Verbal Chess);
+             the server version links to it -->
+        <ion-item v-if="standaloneOnly">
+          <ion-label @click="onClick('/puzzlemenu')">
+            {{ puzzlesString }}
+          </ion-label>
+        </ion-item>
+        <ion-item v-if="standaloneOnly">
+          <ion-label @click="onClick('/visualizationmenu')">
+            {{ visualizationString }}
+          </ion-label>
+        </ion-item>
+        <ion-item v-if="preview && connectionStore.getUseServer">
+          <ion-label @click="onClick('standalone')">
+            {{ inStandaloneString }}
+          </ion-label>
+        </ion-item>
+        <ion-item v-if="standaloneOnly">
+          <ion-label @click="onClick('/openingsmenu')">
+            {{ openingsString }}
+          </ion-label>
+        </ion-item>
         <ion-item>
-          <ion-label @click="onClick('/repertoire')">
-            {{ trainOpeningsString }}
+          <ion-label @click="onClick('/openingtrainer')">
+            {{ trainerString }}
+          </ion-label>
+        </ion-item>
+        <ion-item v-if="standaloneOnly">
+          <ion-label @click="onClick('/learnwithcoach')">
+            {{ learnString }}
           </ion-label>
         </ion-item>
         <ion-item v-if="connectionStore.getUseServer">
@@ -62,6 +93,11 @@
           <span v-show="isSubscriberDisabledFlag">{{ subscribeText }}!</span>
           <span v-show="!isSubscriberDisabledFlag">{{ subscriberText }}: {{ subscriptionExpireText }}</span>
           
+        </ion-label>
+        </ion-item>
+        <ion-item v-if="preview">
+        <ion-label class="ion-text-wrap" @click="onClick('/whatsnew')">
+          {{ whatsNewString }}<span v-if="unseenTitle">: <b>{{ unseenTitle }}</b></span><span v-else-if="lastNewsDate"> ({{ lastNewsDate }})</span>
         </ion-label>
         </ion-item>
         <ion-item>
@@ -92,7 +128,8 @@
             {{ translatePhrase("Return To IOS Version") }}
           </ion-label>
         </ion-item>
-        <ion-item >
+        </template>
+        <ion-item v-if="voiceOn">
           <ion-label color="danger">
             <h3>
               <span>{{ part1ofInfoLine }}</span>
@@ -126,8 +163,8 @@ import { useWindowSizeStore } from '@/stores/windowSizeStore';
 import { usePwaStore } from '@/stores/pwaStore';
 
 import { translateEnglishWords, translatePhrase } from '@/composables/translation';
-import { doStartupCheck } from '@/composables/startupCheck.js'
 import { trainerText } from '@/composables/repertoireTranslations.js'
+import { doStartupCheck } from '@/composables/startupCheck.js'
 import TopLine from '@/components/TopLine.vue'
 import { voiceAddMicrophoneSupport } from '@/composables/voicesSupport.js'
 import { getURLContents } from '@/composables/getData.js'
@@ -137,6 +174,8 @@ import { buildStyleToolbar, buildStyleTopline,buildStyleMiddle,availableWidthHei
     calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
 
 import ExplainTour from '@/components/ExplainTour.vue'
+import MenuTiles from '@/components/MenuTiles.vue'
+import { readNews, unseenNews } from '@/composables/news.js'
 
 const emit = defineEmits(['where-next','word-list','mic-is-muted','attempt-audio-resume','string-to-speak'])
 
@@ -177,9 +216,9 @@ const wordsSaidTrigger = computed({get() {return props.wordsSaidTrigger}})
 
 const connectionStore = useConnectionStore()
 
-// "Verbal Chess (Standalone)" when working without the server
-const mainTitle = connectionStore.getUseServer ? "Verbal Chess" :
-                                  "Verbal Chess " + translatePhrase("(Standalone)")
+// the free version, everything on the device, is "Verbal Chess"; the server
+// version is now "Verbal Chess Classic"
+const mainTitle = connectionStore.getUseServer ? "Verbal Chess Classic" : "Verbal Chess"
 const windowSizeStore = useWindowSizeStore()
 
 var url_a = localStorage.getItem("url_a")
@@ -191,8 +230,8 @@ const audioCanBeHeard = ref(connectionStore.audioCanBeHeard)
 const enableSpeechButton = ref(translatePhrase("For this device, you must click this button to allow program to speak"))
 
 const wordlistMainMenu = connectionStore.getUseServer ?
-  "command scroll up down sign log in register my account subscribe subscriber explain play lee chess on line engine engines ignore mute listen show landing return done install openings opening repertoire" :
-  "command scroll up down my account preferences explain play lee chess on line engine engines ignore mute listen show landing return done install openings opening repertoire"   // standalone: no accounts or subscriptions
+  "command scroll up down sign log in register my account subscribe subscriber explain play lee chess on line engine engines visualization puzzle puzzles opening openings explorer repertoire repertoires trainer learn coach lesson new ignore mute listen show landing return done install" :
+  "command scroll up down my account preferences explain play lee chess on line engine engines visualization puzzle puzzles opening openings explorer repertoire repertoires trainer learn coach lesson new ignore mute listen show landing return done install"   // standalone: no accounts or subscriptions
 const wordlistTrigger = ref(0)
 
 const disableAudioCanBeHeard = ref(false)
@@ -204,6 +243,8 @@ const disableAudioCanBeHeard = ref(false)
 const IOS_OTHER_BROWSER = (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
                            (navigator.platform == "MacIntel" && navigator.maxTouchPoints > 1)) &&
                           /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)
+const APPLE_MOBILE = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+                     (navigator.platform == "MacIntel" && navigator.maxTouchPoints > 1)
 const SAFARI_TIP_KEY = "safariTipDismissed"
 function safariTipDismissed() {
   try { return localStorage.getItem(SAFARI_TIP_KEY) == "yes" } catch (e) { return false }
@@ -217,9 +258,34 @@ function dismissSafariTip() {
 
 const playLichessString = ref(translateEnglishWords("Play on line - Lichess"))
 const playEnginesString = ref(translateEnglishWords("Play Engines & Friends"))
-const trainOpeningsString = ref(trainerText(connectionStore.getLanguageInUse).menuLabel)
+// Everything that was behind ?preview=on is public from 4.0; the switch itself
+// (connectionStore getPreview) stays for features to come.
+const preview = true
+// Puzzles, Visualization, Openings and Learn With Coach: only in Standalone (still preview);
+// the server version has Play Computer and Lichess, and a link to Standalone
+const standaloneOnly = preview && !connectionStore.getUseServer
+const STANDALONE_URL = "https://verbalchess.github.io/"
+const inStandaloneString = ref(translatePhrase("Puzzles, Visualization, Openings & Coach: free in the new Verbal Chess"))
+const whatsNewString = ref(translatePhrase("What's New"))
+// after What's New: the newest headline not seen yet, in bold (composables/news.js),
+// or else the date of the latest news
+const unseenTitle = ref("")
+const lastNewsDate = ref("")
+if (preview)
+  readNews().then((items) => {
+    const unseen = unseenNews()
+    unseenTitle.value = (unseen.length > 0) ? unseen[0].title : ""
+    lastNewsDate.value = (items.length > 0) ? (items[0].date || "") : ""
+  })
+const visualizationString = ref(translateEnglishWords("Visualization"))
+const puzzlesString = ref(translateEnglishWords("Puzzles"))
+const openingsString = ref(translatePhrase("Openings and Repertoires"))
+const trainerString = ref(trainerText(connectionStore.getLanguageInUse).menuLabel)
+const learnString = ref(translatePhrase("Learn With Coach"))
 const showLandingPageString = ref(translateEnglishWords("Show Landing Page"))
 
+// touch only: no "Say 'Command Explain'" line
+const voiceOn = connectionStore.getUseVoice != "no"
 const part1ofInfoLine = ref(translatePhrase("Say"))
 const part2ofInfoLine = ref(translateEnglishWords("Command Explain"))
 const part3ofInfoLine = ref(translatePhrase("for help on any screen"))
@@ -275,7 +341,7 @@ const dummyRef = ref(connectionStore.getDummy)
 // standalone has no accounts: only preferences and support
 function accountMenuText() {
   if (!connectionStore.getUseServer)
-    return translateEnglishWords("Preferences & Support")
+    return translateEnglishWords("Preferences")
   return (dummyRef.value == 0) ? myAccountString.value : registerSigninString.value
 }
 const youLoginRegisterText = ref(accountMenuText())
@@ -352,11 +418,24 @@ var playerVoiceNumber = -1
     // silently. So the button stays until it's tapped; the tap speaks at once
     // (an empty phrase, which unlocks speech for the session) and then the
     // welcome, through App.vue like all other speech.
-    if (!connectionStore.getUseServer) {
+    // With the cloud voices (the default), standalone plays clips like the hosted
+    // version: its tap plays the welcome clip as below, which is what lets the page's
+    // audio player play clips later (iOS needs a tap for that too).
+    const serverVoice = connectionStore.getSpeechSource == "cloud"
+    if (!connectionStore.getUseServer && !serverVoice) {
       if (firstTry)
         return                         // wait for the tap
       if ('speechSynthesis' in window)
         speechSynthesis.speak(new SpeechSynthesisUtterance(""))
+      // the same tap unlocks the page's audio player, silently, so the cloud voices play
+      // if they're chosen later (iOS refuses a clip in a player no tap has started)
+      const player = document.getElementById("myAudio")
+      if (player) {
+        player.muted = true
+        player.src = welcomeMp3URL
+        player.play().then(() => { player.pause(); player.muted = false })
+                     .catch(() => { player.muted = false })
+      }
       emit('attempt-audio-resume')
       emit('string-to-speak', true, translatePhrase("Welcome to Verbal Chess"))
       connectionStore.setAudioCanBeHeard(true)
@@ -364,6 +443,15 @@ var playerVoiceNumber = -1
       disableAudioCanBeHeard.value = false
       return
     }
+
+    if (!connectionStore.getUseServer && firstTry)
+      return                           // standalone: wait for the tap
+
+    // (No longer unlocks the device's voice here: on iPhone the empty line took the sound
+    // away from the page, so the welcome faded out and the microphone stopped. eSpeak says
+    // a line the server has no clip for, through the page's audio player.)
+    if ('speechSynthesis' in window && !firstTry && !APPLE_MOBILE)
+      speechSynthesis.speak(new SpeechSynthesisUtterance(""))
 
     var audioPlayer = document.getElementById("myAudio")
     audioPlayer.src = welcomeMp3URL
@@ -466,14 +554,59 @@ function checkForForceTour() {
     }
     else {
       // has the version number changed?
-      let previousVersion = connectionStore.getPreviouslySeenProgramVersion
-      let previousParts = previousVersion.split(".")
-      let currentParts = verbalVersion.split(".")
-      if (previousParts[0] != currentParts[0] || previousParts[1] != currentParts[1]) {
-            connectionStore.setPreviouslySeenProgramVersion(verbalVersion)
-            explainTourInitialize(true)
-      }
+      // let previousVersion = connectionStore.getPreviouslySeenProgramVersion
+      // let previousParts = previousVersion.split(".")
+      // let currentParts = verbalVersion.split(".")
+      // if (previousParts[0] != currentParts[0] || previousParts[1] != currentParts[1]) {
+      //       connectionStore.setPreviouslySeenProgramVersion(verbalVersion)
+      //       explainTourInitialize(true)
+      // }
     }
+}
+
+// the same choices as the list, as tiles (voice off), with a line under the main ones.
+// Tiles have their own names and order: with voice on, the list's names are the words said.
+const mainTiles = computed(() => {
+  const useServer = connectionStore.getUseServer
+  const tiles = []
+  // Puzzles and Visualization first (Standalone; the server version: a link to it)
+  if (preview) {
+    if (standaloneOnly) {
+      tiles.push({ label : puzzlesString.value, sub : translatePhrase("5M Puzzles From Lichess"), go : "/puzzlemenu" })
+      tiles.push({ label : visualizationString.value, sub : translatePhrase("Who's Guarding Whom"), go : "/visualizationmenu" })
+    }
+    else
+      tiles.push({ label : translatePhrase("Puzzles, Visualization, Openings & Coach"), sub : translatePhrase("Free in the new Verbal Chess"), go : "standalone" })
+  }
+  // Maia is on the device with preview (composables/maiaEngine.js)
+  tiles.push({ label : translatePhrase("Play Computer"),
+               sub : useServer ? translatePhrase("The computer, friends, blindfold") :
+                     preview ? translatePhrase("Play Stockfish and Maia") : translatePhrase("Play Stockfish - even or with odds"),
+               go : "/enginemenu" })
+  tiles.push({ label : translatePhrase("Play Lichess"), sub : translatePhrase("Challenge Players Everywhere"), go : "/lichessmenu" })
+  if (standaloneOnly) {
+    tiles.push({ label : translatePhrase("Openings & Repertoires"), sub : translatePhrase("Explore and Build Repertoires"), go : "/openingsmenu" })
+    tiles.push({ label : trainerString.value, sub : "PGN", go : "/openingtrainer" })
+    tiles.push({ label : learnString.value, sub : translatePhrase("A shared board with your coach"), go : "/learnwithcoach" })
+  }
+  // standalone: "Preferences" (no accounts); with the server, sign-in is there too
+  tiles.push({ label : useServer ? youLoginRegisterText.value : translateEnglishWords("Preferences"), go : "/accountmenu" })
+  // (the server version's Subscribe: in its account menu, voice off)
+  if (preview)
+    tiles.push({ label : whatsNewString.value, sub : unseenTitle.value || lastNewsDate.value,
+                 subBold : !!unseenTitle.value, go : "/whatsnew" })
+  // (Show Landing Page: in Preferences, voice off)
+  if (showIOSTile.value || isInstallable.value)
+    tiles.push({ label : translateEnglishWords("Install App"), go : "install" })
+  if (isUrlFromAndroid.value)
+    tiles.push({ label : translatePhrase("Return To Android Version"), go : "android" })
+  if (isUrlFromIOS.value)
+    tiles.push({ label : translatePhrase("Return To IOS Version"), go : "IOS" })
+  return tiles
+})
+
+function mainTilePicked(i) {
+  onClick(mainTiles.value[i].go)
 }
 
 function onClick(path,puzzleOption) {
@@ -488,6 +621,12 @@ function onClick(path,puzzleOption) {
       console.log("Install APP")
       pwaStore.installApp()
     }
+    return
+  }
+
+  // the server version: Puzzles and Visualization are in Standalone
+  if (path == "standalone") {
+    window.open(STANDALONE_URL, "_blank", "noopener")
     return
   }
 
@@ -628,8 +767,28 @@ function mainMenuProcessWord(returnArray) {
       //console.log("ENGINE MENU")
       emit("where-next","/enginemenu")
       break
-    case "openings" :
-      emit("where-next","/repertoire")
+    case "visualization" :
+    case "puzzles" :
+      if (standaloneOnly)
+        emit("where-next", (returnArray[0] == "puzzles") ? "/puzzlemenu" : "/visualizationmenu")
+      else
+      if (preview)
+        onClick("standalone")
+      break
+    case "news" :
+      if (preview)
+        emit("where-next","/whatsnew")
+      break
+    case "trainer" :
+      emit("where-next", "/openingtrainer")
+      break
+    case "explorer" :
+    case "learn" :
+      if (standaloneOnly)
+        emit("where-next", (returnArray[0] == "explorer") ? "/openingsmenu" : "/learnwithcoach")
+      else
+      if (preview)
+        onClick("standalone")
       break
     case "lichess" :
       //console.log("LICHESS MENU")
@@ -737,11 +896,22 @@ function parseCommands(words,currentWordIndex) {
       if (currentWord == "engine" || currentWord == "engines") {
           return ["engines",""]
       }
-      if (currentWord == "openings" || currentWord == "opening" || currentWord == "repertoire") {
-          return ["openings",""]
+      if (currentWord == "visualization") {
+          return ["visualization",""]
+      }
+      if (currentWord == "opening" || currentWord == "openings" || currentWord == "explorer" ||
+          currentWord == "repertoire" || currentWord == "repertoires")
+          return ["explorer",""]
+      if (currentWord == "trainer")
+          return ["trainer",""]
+      if (currentWord == "learn" || currentWord == "coach" || currentWord == "lesson") {
+          return ["learn",""]
       }
       if (currentWord == "puzzle" || currentWord == "puzzles") {
           return ["puzzles",""]
+      }
+      if (currentWord == "new" || currentWord == "news") {
+          return ["news",""]
       }
       if (currentWord == "support") {
           return ["support",""]

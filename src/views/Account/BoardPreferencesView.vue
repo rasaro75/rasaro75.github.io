@@ -9,10 +9,27 @@
                         :wordsSpoken="boardColorsOptionWordsSpoken"
                         :wordsSpokenTrigger="boardColorsOptionWordsSpokenTrigger"
 
-                        @item-selected="boardColorsOptionClick" 
-                        @toolbar-click="boardColorsOptionToolbarClick"/>
+                        @item-selected="boardColorsOptionClick"
+                        @toolbar-click="boardColorsOptionToolbarClick">
+          <template #preview="{ item }">
+            <BoardSwatch :colors="item.radio" />
+          </template>
+        </SingleOption>
       </div>
 
+      <div v-if="showState == SHOW_PIECE_STYLE">
+        <SingleOption :displayArray="pieceStyleOptionArray"
+                        :descriptionHeading="pieceStyleOptionHeading"
+                        :initialSelected="pieceStyleOptionSelected"
+                        :wordsSpoken="pieceStyleOptionWordsSpoken"
+                        :wordsSpokenTrigger="pieceStyleOptionWordsSpokenTrigger"
+                        @item-selected="pieceStyleOptionClick"
+                        @toolbar-click="boardColorsOptionToolbarClick">
+          <template #preview="{ item }">
+            <PieceSwatch :pieceStyle="item.radio" />
+          </template>
+        </SingleOption>
+      </div>
       <div v-if="showState == SHOW_COORDINATES ">
         <SingleOption :displayArray="coordinatesOptionArray"
                         :descriptionHeading="coordinatesOptionHeading"
@@ -49,12 +66,22 @@
       <div v-show="showState == SHOW_MENU">
         <TopLine :style="styleTopline" :title="boardPreferenceTitle" :microphoneIsMuted="microphoneIsMuted" @topline-click="toplineClick"/>
 
-        <ion-list id="board-menu" :style="styleMiddle">
+        <!-- voice off: the four options as tiles, each with its value -->
+        <MenuTiles remember="boardpreferences" v-if="tiles" id="board-menu" :style="styleMiddle" :split="false" :items="optionTiles"
+                   @pick="(i) => onClick('list', optionTiles[i].option)" />
+        <ion-list v-else id="board-menu" :style="styleMiddle">
 
         <ion-item>
           <ion-label @click="onClick('list','boardcolors')">
             {{ translateEnglishWords("Board Colors") }}
             <div class="indent">{{ boardColorString }}</div>
+          </ion-label>
+        </ion-item>
+
+        <ion-item>
+          <ion-label @click="onClick('list','piecestyle')">
+            {{ translateEnglishWords("Piece Style") }}
+            <div class="indent">{{ pieceStyleString }}</div>
           </ion-label>
         </ion-item>
 
@@ -96,6 +123,12 @@
   import { useGetData, generateErrorAlertText } from '../../composables/getData.js'
   import { parseWordsSaid , buildWordListFromChoiceList } from '@/composables/wordlistSupport.js'
   import SingleOption from '@/components/SingleOption.vue'
+  import MenuTiles from '@/components/MenuTiles.vue'
+  import BoardSwatch from '@/components/BoardSwatch.vue'
+  import PieceSwatch from '@/components/PieceSwatch.vue'
+  import { PIECE_STYLES } from '@/composables/pieceSprites.js'
+  import { BOARD_COLOR_SCHEMES } from '@/composables/boardColors.js'
+  const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 
   import { buildStyleToolbar, buildStyleTopline,buildStyleMiddle,availableWidthHeight, scrollElement,
     calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
@@ -126,7 +159,7 @@
   
   const wordlistTrigger = ref(0)
 
-  const wordlistMenu = "command board coordinate coordinates explain ignore done colors color file words mute listen scroll down up";
+  const wordlistMenu = "command board coordinate coordinates explain ignore done colors color piece pieces style file words mute listen scroll down up";
   
   const wordlist = ref(wordlistMenu)
   emit("word-list",wordlist.value)
@@ -147,6 +180,7 @@
   const SHOW_BOARD_COLORS = 2
   const SHOW_COORDINATES = 3
   const SHOW_FILEWORDS = 4
+  const SHOW_PIECE_STYLE = 5
   
   const showState = ref(SHOW_MENU)
 
@@ -173,6 +207,25 @@
   const boardColorsOptionWordsSpoken = ref("")
   const boardColorsOptionWordsSpokenTrigger = ref(0)
 
+  const pieceStyleString = ref("")
+
+  // as tiles (voice off): each option with its value, without the value's voice number
+  const tiles = connectionStore.getUseVoice == "no"
+  const plain = (value) => String(value || "").replace(/^\d+\s*-\s*/, "")
+  const optionTiles = computed(() => [
+    { label : translateEnglishWords("Board Colors"), sub : plain(boardColorString.value), option : "boardcolors" },
+    { label : translateEnglishWords("Piece Style"), sub : plain(pieceStyleString.value), option : "piecestyle" },
+    { label : translateEnglishWords("Board Coordinates"), sub : plain(coordinateLocationString.value), option : "coordinates" },
+    // File Words are for saying moves: voice only (tiles are voice off)
+  ])
+  const pieceStyleOptionHeading = ref("")
+  const pieceStyleOptionArray = ref([])
+  var pieceStyleOptionDisplayWordsArray = []
+  var usePieceStyleOptionDisplayWords = ""
+  const pieceStyleOptionSelected = ref("")
+  const pieceStyleOptionWordsSpoken = ref("")
+  const pieceStyleOptionWordsSpokenTrigger = ref(0)
+
   const coordinatesOptionHeading = ref("Board Coordinate Location")
   const coordinatesOptionArray = ref([])
   var coordinatesOptionDisplayWordsArray = []
@@ -195,6 +248,7 @@
 
   setupCoordinates()
   setupBoardColors()
+  setupPieceStyle()
   setupFileWords()
 
   doStartupCheck(true,afterStartupCallbackRoutine)
@@ -227,6 +281,9 @@
     switch (option) {
       case "boardcolors" :
         doBoardColors();
+        break;
+      case "piecestyle" :
+        doPieceStyle();
         break;
       case "coordinates" :
         getCoordinateValueFromServer()
@@ -318,15 +375,14 @@ function toplineClick(whatClicked) {
     boardColorsOptionArray.value = []
     boardColorsOptionDisplayWordsArray = []
 
-    var oneDisplay = { index : 0, name : translateEnglishWords("1 - Chessvis Light"), id : "light",radio : "light", words:"one" }
-    boardColorsOptionArray.value.push(oneDisplay)
-    boardColorsOptionDisplayWordsArray.push(oneDisplay.words)
-    oneDisplay = { index : 2, name : translateEnglishWords("2 - Chessvis Night"), id : "chessvis",radio : "chessvis", words:"two" }
-    boardColorsOptionArray.value.push(oneDisplay) 
-    boardColorsOptionDisplayWordsArray.push(oneDisplay.words)
-    oneDisplay = { index : 3, name : translateEnglishWords("3 - Lichess Night"), id : "lichess",radio : "lichess" , words:"three"}
-    boardColorsOptionArray.value.push(oneDisplay)
-    boardColorsOptionDisplayWordsArray.push(oneDisplay.words)
+    // one entry per scheme in composables/boardColors.js, numbered in order;
+    // the number is what's said to choose it
+    BOARD_COLOR_SCHEMES.forEach((scheme, i) => {
+      const oneDisplay = { index : i, name : (i + 1) + " - " + translateEnglishWords(scheme.name),
+                           id : scheme.pref, radio : scheme.pref, words : NUMBER_WORDS[i] }
+      boardColorsOptionArray.value.push(oneDisplay)
+      boardColorsOptionDisplayWordsArray.push(oneDisplay.words)
+    })
 
     boardColorsOptionSelected.value = connectionStore.getBoardColors
     useboardColorsOptionDisplayWords = buildWordListFromChoiceList(boardColorsOptionDisplayWordsArray)
@@ -346,6 +402,39 @@ function toplineClick(whatClicked) {
     wordlistTrigger.value++
     toolbarTrigger.value++
     showState.value = SHOW_BOARD_COLORS
+  }
+
+  // one entry per style in composables/pieceSprites.js, numbered in order;
+  // the number is what's said to choose it
+  function setupPieceStyle() {
+    pieceStyleOptionHeading.value = translateEnglishWords("Piece Style")
+    pieceStyleOptionArray.value = []
+    pieceStyleOptionDisplayWordsArray = []
+    PIECE_STYLES.forEach((style, i) => {
+      const oneDisplay = { index : i, name : (i + 1) + " - " + style.name,    // set names, as on Lichess
+                           id : style.pref, radio : style.pref, words : NUMBER_WORDS[i] }
+      pieceStyleOptionArray.value.push(oneDisplay)
+      pieceStyleOptionDisplayWordsArray.push(oneDisplay.words)
+    })
+    pieceStyleOptionSelected.value = connectionStore.getPieceStyle
+    usePieceStyleOptionDisplayWords = buildWordListFromChoiceList(pieceStyleOptionDisplayWordsArray)
+    const selected = pieceStyleOptionArray.value.find((one) => one.radio == pieceStyleOptionSelected.value)
+    pieceStyleString.value = selected ? selected.name : pieceStyleOptionArray.value[0].name
+  }
+
+  function doPieceStyle() {
+    wordlist.value = usePieceStyleOptionDisplayWords
+    emit("word-list",wordlist.value)
+    wordlistTrigger.value++
+    toolbarTrigger.value++
+    showState.value = SHOW_PIECE_STYLE
+  }
+
+  function pieceStyleOptionClick(selected) {
+    const oneValue = pieceStyleOptionArray.value[selected]
+    connectionStore.setPieceStyle(oneValue.radio)
+    pieceStyleOptionSelected.value = oneValue.radio
+    pieceStyleString.value = oneValue.name
   }
 
   function setupCoordinates() {
@@ -523,6 +612,10 @@ function processWords(text) {
       boardColorsOptionWordsSpoken.value = text
       boardColorsOptionWordsSpokenTrigger.value++
       break
+    case SHOW_PIECE_STYLE :
+      pieceStyleOptionWordsSpoken.value = text
+      pieceStyleOptionWordsSpokenTrigger.value++
+      break
     case SHOW_FILEWORDS :
       fileWordsOptionWordsSpoken.value = text
       fileWordsOptionWordsSpokenTrigger.value++
@@ -558,6 +651,9 @@ function processWords(text) {
         case "boardcolors" :
           onClick("list","boardcolors")
           break
+        case "piecestyle" :
+          onClick("list","piecestyle")
+          break
         case "coordinates" :
           onClick("list","coordinates")
           break
@@ -592,6 +688,8 @@ function parseMenuCommands(words,currentWordIndex) {
         return ["coordinates",""]
       if (currentWord == "board" && (nextWord == "color" || nextWord == "colors"))
         return ["boardcolors",""]
+      if (currentWord == "piece" || currentWord == "pieces")
+        return ["piecestyle",""]
       if (currentWord == "file")
         return ["filewords",""]
       currentWord = nextWord;

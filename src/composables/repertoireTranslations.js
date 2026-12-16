@@ -14,9 +14,7 @@ export const REPERTOIRE_WORDS = [
   { en : "skip", es : "saltar" },
   { en : "score", es : "marcador" },
   { en : "stop", es : "parar" },
-  { en : "openings", es : "aperturas" },
-  { en : "opening", es : "apertura" },
-  { en : "repertoire", es : "repertorio" },
+  { en : "trainer", es : "entrenador" },
 ]
 
 const TEXT = {
@@ -32,8 +30,6 @@ const TEXT = {
     orderRandom : "Order: random (failed and new lines first)",
     orderSequence : "Order: in order",
     orderDetail : "Tap, or say random / in order, to change",
-    carMode : (on) => "Car mode: " + (on ? "on" : "off"),
-    carModeDetail : "For Bluetooth hands-free: keeps the microphone open all the time instead of closing it each time the app speaks.",
     helpMenu : "Say: <b>white</b>, <b>black</b>, <b>both</b>, <b>mistakes</b>, <b>random</b> or <b>in order</b>, <b>done</b>.",
     helpTrain : "While training: your move (as in Verbal Chess), <b>repeat</b>, <b>moves</b>, <b>hint</b>, <b>answer</b>, <b>restart</b>, <b>skip</b>, <b>score</b>, <b>stop</b>, <b>describe</b>…, <b>mute</b> / <b>listen</b>.",
     loadPgn : "Load PGN",
@@ -81,10 +77,6 @@ const TEXT = {
     loadedLines : (n) => "Loaded " + n + " lines.",
     removed : "Repertoire removed.",
     progressReset : "Progress reset.",
-    carOn : "Car mode on.",
-    micCheck : (on) => "Microphone check: " + (on ? "on" : "off"),
-    micCheckDetail : "Shows the microphone in use, its sample rate and its input level at the bottom of the screen.",
-    carOff : "Car mode off.",
   },
   es : {
     title : "Entrenador de aperturas",
@@ -98,8 +90,6 @@ const TEXT = {
     orderRandom : "Orden: aleatorio (primero falladas y nuevas)",
     orderSequence : "Orden: secuencial",
     orderDetail : "Toca, o di aleatorio / en orden, para cambiarlo",
-    carMode : (on) => "Modo coche: " + (on ? "activado" : "desactivado"),
-    carModeDetail : "Para el manos libres Bluetooth: mantiene el micrófono abierto todo el tiempo, sin cerrarlo cada vez que la app habla.",
     helpMenu : "Di: <b>blancas</b>, <b>negras</b>, <b>ambos</b>, <b>errores</b>, <b>aleatorio</b> o <b>en orden</b>, <b>hecho</b>.",
     helpTrain : "Entrenando: tu jugada (p. ej. <i>eco cinco</i>, <i>caballo efe tres</i>, <i>caballo be de dos</i>, <i>caballo por de cinco</i>, <i>caballo por peón</i>, <i>enroque corto</i>), <b>repetir</b>, <b>movimientos</b>, <b>pista</b>, <b>solución</b>, <b>reiniciar</b>, <b>saltar</b>, <b>marcador</b>, <b>parar</b>, <b>describir</b>…, <b>silenciar</b> / <b>escuchar</b>.",
     loadPgn : "Cargar PGN",
@@ -147,10 +137,6 @@ const TEXT = {
     loadedLines : (n) => n + " líneas cargadas.",
     removed : "Repertorio quitado.",
     progressReset : "Progreso borrado.",
-    carOn : "Modo coche activado.",
-    micCheck : (on) => "Comprobar micrófono: " + (on ? "activado" : "desactivado"),
-    micCheckDetail : "Muestra abajo en la pantalla el micrófono en uso, su frecuencia y el nivel de entrada.",
-    carOff : "Modo coche desactivado.",
   }
 }
 

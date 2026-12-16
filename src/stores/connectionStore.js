@@ -1,8 +1,20 @@
 import { defineStore } from "pinia";
+import { logSet } from "@/composables/userData.js";
 
 // The voices are kept apart for each mode: standalone can use the device's
 // own voices, which the server has no mp3 files for. Server mode keeps the
 // original names ("playerMp3Name" ...); standalone adds "Standalone".
+// a setting kept on the device and logged, so it follows the user to their
+// other devices (see userData.js); the value is logged as it's stored, a string
+function keepSynced(path, key, value) {
+  localStorage.setItem(key, value)
+  logSet(path, localStorage.getItem(key))
+}
+
+// The system voices (the device's own) as a choice in Select Voices: off, only the cloud
+// voices. They're still the last resort, if eSpeak can't speak a line (App.vue sayInstead).
+export const SYSTEM_VOICES_OFFERED = false
+
 function voiceKey(name, useServer) {
   return useServer ? name : name + "Standalone"
 }
@@ -23,6 +35,7 @@ export const useConnectionStore = defineStore('connectionStore', {
     // darkmode - set by system for overall screen.
     darkmode : null,
     boardColors : null,
+    pieceStyle : null,          // piece drawing style (composables/pieceSprites.js), kept on the device
 
     email : null,
     isMe : null,
@@ -68,6 +81,14 @@ export const useConnectionStore = defineStore('connectionStore', {
     opponentMp3Name : null,
     opponentMp3Lang : null,
     opponentMp3Vendor : null,
+    // Which voices speak: "cloud" (the server's recordings, the Mp3 voices above; a line
+    // without one is said by the system voice) or "system" (the device's own voices).
+    // The system voices are kept apart, so each side has its own for the fallback.
+    speechSource : null,
+    systemPlayerName : null,
+    systemPlayerLang : null,
+    systemOpponentName : null,
+    systemOpponentLang : null,
 
     // true: the hosted version, which uses the Verbal Chess server.
     // false: standalone, which works on the device alone (engine, games, voices).
@@ -85,6 +106,10 @@ export const useConnectionStore = defineStore('connectionStore', {
 
     // track if audio is playing and if not show a button
     audioCanBeHeard : false,
+    preview : null,           // see getPreview
+    // "yes": speech recognition (VOSK) and speaking; "no": touch only, like
+    // ChessVis - nothing is downloaded, no microphone, nothing said (kept on the device)
+    useVoice : null,
 
     // play friends
     friendOptions : null,
@@ -157,13 +182,20 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     getLichessOptions() {
       if (this.lichessOptions == null) {
-        const jsonString = localStorage.getItem("lichessOptions")
-        if (jsonString != null)
-          this.lichessOptions = JSON.parse(jsonString)
+        // the server's defaults for a new user; anything missing from the saved
+        // options (e.g. saved by an earlier version) comes from these, so a
+        // challenge never goes out without a clock
+        const defaults = { color : "r", time_control : 1005, rated : 0, correspondence : 3, bot : "ai1", coordinate : "", friend_days : 0 }
+        var saved = null
+        try {
+          saved = JSON.parse(localStorage.getItem("lichessOptions"))
+        } catch (e) {}
+        this.lichessOptions = { ...defaults }
+        if (saved != null && typeof saved == "object")
+          for (const key in saved)
+            if (saved[key] != null && !(typeof saved[key] == "number" && isNaN(saved[key])))
+              this.lichessOptions[key] = saved[key]
       }
-      if (this.lichessOptions == null)
-        // the server's defaults for a new user
-        this.lichessOptions = { color : "r", time_control : 1005, rated : 0, correspondence : 3, bot : "ai1", coordinate : "" }
       return this.lichessOptions
     },
     getEngineOpenGame() {
@@ -193,6 +225,20 @@ export const useConnectionStore = defineStore('connectionStore', {
 
     getAudioCanBeHeard() {
       return this.audioCanBeHeard
+    },
+    // Preview: features not public yet (Visualization, Puzzles) show only on a
+    // device where ?preview=on was opened once (?preview=off hides them again)
+    getPreview() {
+      if (this.preview == null)
+        this.preview = (localStorage.getItem("preview") == "on")
+      return this.preview
+    },
+    getUseVoice() {
+      if (this.useVoice == null)
+        this.useVoice = localStorage.getItem("useVoice")
+      if (this.useVoice == null)
+        this.useVoice = "yes"
+      return this.useVoice
     },
     getRunRequestFromLandingPage() {
       if (this.runRequestFromLandingPage == null)
@@ -319,45 +365,112 @@ export const useConnectionStore = defineStore('connectionStore', {
         this.canPerpetual = "n"
       return this.canPerpetual
     },
+    // "cloud" or "system". The first time: standalone used to keep a device voice in the
+    // Mp3 voices (vendor "device"); it moves to the system voices, and then speaks as before.
+    // "cloud" (the default) or "system". Kept as "voiceSource": an earlier "speechSource"
+    // was "system" by default in standalone, so it isn't a choice. Someone who chose a
+    // device voice keeps the system voices: either one standalone kept in the Mp3 voices
+    // (vendor "device"), which moves to the system voices, or one already moved there.
+    getSpeechSource() {
+      if (this.speechSource != null)
+        return this.speechSource
+      const key = voiceKey("voiceSource", this.getUseServer)
+      let source = localStorage.getItem(key)
+      if (source == null) {
+        source = "cloud"
+        for (const side of ["player", "opponent"]) {
+          const System = side == "player" ? "systemPlayer" : "systemOpponent"
+          if (localStorage.getItem(voiceKey(side + "Mp3Vendor", this.getUseServer)) == "device") {
+            localStorage.setItem(voiceKey(System + "Name", this.getUseServer),
+                                 localStorage.getItem(voiceKey(side + "Mp3Name", this.getUseServer)) || "")
+            localStorage.setItem(voiceKey(System + "Lang", this.getUseServer),
+                                 localStorage.getItem(voiceKey(side + "Mp3Lang", this.getUseServer)) || "")
+            for (const what of ["Name", "Lang", "Vendor"])
+              localStorage.removeItem(voiceKey(side + "Mp3" + what, this.getUseServer))
+            source = "system"                  // a device voice, even its default one
+          }
+          if (localStorage.getItem(voiceKey(System + "Name", this.getUseServer)))
+            source = "system"
+        }
+        localStorage.setItem(key, source)
+        localStorage.removeItem(voiceKey("speechSource", this.getUseServer))
+      }
+      // Only the cloud voices are offered now (SYSTEM_VOICES_OFFERED): a line without a
+      // recording is said by eSpeak (App.vue). The choice is kept, for if they come back.
+      this.speechSource = SYSTEM_VOICES_OFFERED ? source : "cloud"
+      return this.speechSource
+    },
+    getSystemPlayerName() {
+      if (this.systemPlayerName == null)
+        this.systemPlayerName = localStorage.getItem(voiceKey("systemPlayerName", this.getUseServer)) || ""
+      return this.systemPlayerName
+    },
+    getSystemPlayerLang() {
+      if (this.systemPlayerLang == null)
+        this.systemPlayerLang = localStorage.getItem(voiceKey("systemPlayerLang", this.getUseServer)) || ""
+      return this.systemPlayerLang
+    },
+    getSystemOpponentName() {
+      if (this.systemOpponentName == null)
+        this.systemOpponentName = localStorage.getItem(voiceKey("systemOpponentName", this.getUseServer)) || ""
+      return this.systemOpponentName
+    },
+    getSystemOpponentLang() {
+      if (this.systemOpponentLang == null)
+        this.systemOpponentLang = localStorage.getItem(voiceKey("systemOpponentLang", this.getUseServer)) || ""
+      return this.systemOpponentLang
+    },
     getPlayerMp3Name() {
-      if (this.playerMp3Name == null)
+      if (this.playerMp3Name == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.playerMp3Name = localStorage.getItem(voiceKey("playerMp3Name", this.getUseServer))
+      }
       if (this.playerMp3Name == null)
         this.playerMp3Name = ""
       
       return this.playerMp3Name
     },
     getPlayerMp3Lang() {
-      if (this.playerMp3Lang == null)
+      if (this.playerMp3Lang == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.playerMp3Lang = localStorage.getItem(voiceKey("playerMp3Lang", this.getUseServer))
+      }
       if (this.playerMp3Lang == null)
         this.playerMp3Lang = ""
       return this.playerMp3Lang
     },
     getPlayerMp3Vendor() {
-      if (this.playerMp3Vendor == null)
+      if (this.playerMp3Vendor == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.playerMp3Vendor = localStorage.getItem(voiceKey("playerMp3Vendor", this.getUseServer))
+      }
       if (this.playerMp3Vendor == null)
         this.playerMp3Vendor = ""
       return this.playerMp3Vendor
     },
     getOpponentMp3Name() {
-      if (this.opponentMp3Name == null)
+      if (this.opponentMp3Name == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.opponentMp3Name = localStorage.getItem(voiceKey("opponentMp3Name", this.getUseServer))
+      }
       if (this.opponentMp3Name == null)
         this.opponentMp3Name = ""
       return this.opponentMp3Name
     },
     getOpponentMp3Lang() {
-      if (this.opponentMp3Lang == null)
+      if (this.opponentMp3Lang == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.opponentMp3Lang = localStorage.getItem(voiceKey("opponentMp3Lang", this.getUseServer))
+      }
       if (this.opponentMp3Lang == null)
         this.opponentMp3Lang = ""
       return this.opponentMp3Lang
     },
     getOpponentMp3Vendor() {
-      if (this.opponentMp3Vendor == null)
+      if (this.opponentMp3Vendor == null) {
+        this.getSpeechSource                     // first moves a device voice out of these
         this.opponentMp3Vendor = localStorage.getItem(voiceKey("opponentMp3Vendor", this.getUseServer))
+      }
       if (this.opponentMp3Vendor == null)
         this.opponentMp3Vendor = ""
       return this.opponentMp3Vendor
@@ -391,6 +504,13 @@ export const useConnectionStore = defineStore('connectionStore', {
       if (this.dummy == null)
         this.dummy = "1"
       return this.dummy
+    },
+    getPieceStyle() {
+      if (this.pieceStyle == null)
+        this.pieceStyle = localStorage.getItem("pieceStyle")
+      if (this.pieceStyle == null)
+        this.pieceStyle = "standard"
+      return this.pieceStyle
     },
     getBoardColors() {
       if (this.boardColors == null)
@@ -473,11 +593,11 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setEngineOptions(optionsJson) {
       this.engineOptions = optionsJson
-      localStorage.setItem("engineOptions",JSON.stringify(optionsJson))
+      keepSynced("option.engineOptions", "engineOptions", JSON.stringify(optionsJson))
     },
     setLichessOptions(optionsJson) {
       this.lichessOptions = optionsJson
-      localStorage.setItem("lichessOptions",JSON.stringify(optionsJson))
+      keepSynced("option.lichessOptions", "lichessOptions", JSON.stringify(optionsJson))
     },
     setEngineOpenGame(gameJson) {
       this.engineOpenGame = gameJson
@@ -488,11 +608,15 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setFriendOptions(friendJson) {
       this.friendOptions = friendJson
-      localStorage.setItem("friendOptions",JSON.stringify(friendJson))
+      keepSynced("option.friendOptions", "friendOptions", JSON.stringify(friendJson))
     },
     setFriendOpenGame(friendJson) {
       this.friendOpenGame = friendJson
       localStorage.setItem("friendOpenGame",JSON.stringify(friendJson))
+    },
+    setUseVoice(useVoice) {
+      this.useVoice = useVoice
+      localStorage.setItem("useVoice", useVoice)
     },
     setAudioCanBeHeard(audioCanBeHeard) {
       this.audioCanBeHeard = audioCanBeHeard
@@ -504,10 +628,17 @@ export const useConnectionStore = defineStore('connectionStore', {
       // each mode has its own voices: read them again for this mode
       this.playerMp3Name = this.playerMp3Lang = this.playerMp3Vendor = null
       this.opponentMp3Name = this.opponentMp3Lang = this.opponentMp3Vendor = null
+      this.speechSource = this.systemPlayerName = this.systemPlayerLang = null
+      this.systemOpponentName = this.systemOpponentLang = null
     },
     setStartOnLandingPage(startOnLandingPage) {
       this.startOnLandingPage = startOnLandingPage
       localStorage.setItem("startOnLandingPage",startOnLandingPage)
+    },
+    setPreview(on) {
+      this.preview = on
+      if (on) localStorage.setItem("preview", "on")
+      else localStorage.removeItem("preview")
     },
     setRunRequestFromLandingPage(runRequestFromLandingPage) {
       console.log("set run request",runRequestFromLandingPage)
@@ -540,6 +671,22 @@ export const useConnectionStore = defineStore('connectionStore', {
       localStorage.setItem(voiceKey("playerMp3Name", this.getUseServer),playerName)
       localStorage.setItem(voiceKey("playerMp3Lang", this.getUseServer),playerLang)
       localStorage.setItem(voiceKey("playerMp3Vendor", this.getUseServer),playerVendor)
+    },
+    setSpeechSource(source) {
+      this.speechSource = source
+      localStorage.setItem(voiceKey("voiceSource", this.getUseServer), source)
+    },
+    setSystemPlayer(name, lang) {
+      this.systemPlayerName = name
+      this.systemPlayerLang = lang
+      localStorage.setItem(voiceKey("systemPlayerName", this.getUseServer), name)
+      localStorage.setItem(voiceKey("systemPlayerLang", this.getUseServer), lang)
+    },
+    setSystemOpponent(name, lang) {
+      this.systemOpponentName = name
+      this.systemOpponentLang = lang
+      localStorage.setItem(voiceKey("systemOpponentName", this.getUseServer), name)
+      localStorage.setItem(voiceKey("systemOpponentLang", this.getUseServer), lang)
     },
     setOpponentMp3(opponentName,opponentLang,opponentVendor) {
       this.opponentMp3Name = opponentName
@@ -585,11 +732,11 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setLichessAccessToken(token) {
       this.lichessAccessToken = token
-      localStorage.setItem("lichessAccessToken",token)
+      keepSynced("secret.lichessAccessToken", "lichessAccessToken", token)
     },
     setLichessUserid(userid) {
       this.lichessUserid = userid
-      localStorage.setItem("lichessUserid",userid)
+      keepSynced("secret.lichessUserid", "lichessUserid", userid)
     },
     setPlayComputerGameId(playComputerGameId) {
       this.playComputerGameId = playComputerGameId
@@ -615,11 +762,11 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setLanguageInUse(languageInUse) {
       this.languageInUse = languageInUse
-      localStorage.setItem("languageInUse",languageInUse)
+      keepSynced("option.languageInUse", "languageInUse", languageInUse)
     },
     setLanguageIncludingSystem(language) {
       this.languageIncludingSystem = language
-      localStorage.setItem("languageIncludingSystem",language)
+      keepSynced("option.languageIncludingSystem", "languageIncludingSystem", language)
     },
     setDeviceType(deviceType) {
       this.deviceType = deviceType
@@ -627,15 +774,19 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setDarkMode(darkmode) {
       this.darkmode = darkmode
-      localStorage.setItem("dark",darkmode)
+      keepSynced("option.dark", "dark", darkmode)
+    },
+    setPieceStyle(pieceStyle) {
+      this.pieceStyle = pieceStyle
+      keepSynced("option.pieceStyle", "pieceStyle", pieceStyle)
     },
     setBoardColors(boardColors) {
       this.boardColors = boardColors
-      localStorage.setItem("boardColors",boardColors)
+      keepSynced("option.boardColors", "boardColors", boardColors)
     },
     setCoordinateLocation(coordinateLocation) {
       this.coordinateLocation = coordinateLocation
-      localStorage.setItem("coordinateLocation","" + coordinateLocation)
+      keepSynced("option.coordinateLocation", "coordinateLocation", "" + coordinateLocation)
     },
     setSeenTour(seenTour) {
       this.seenTour = seenTour
@@ -647,7 +798,7 @@ export const useConnectionStore = defineStore('connectionStore', {
     },
     setFileWords(fileWords) {
       this.fileWords = fileWords
-      localStorage.setItem("fileWords","" + fileWords)
+      keepSynced("option.fileWords", "fileWords", "" + fileWords)
     },
     setIsSubscriber(isSubscriber) {
       this.isSubscriber = isSubscriber

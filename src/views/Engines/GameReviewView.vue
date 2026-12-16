@@ -15,11 +15,25 @@
     <div :style="styleMiddle">
 
       <div :style="styleBoard">
-        <CMChessboard :fen="fen" :orientation="orientation"
+        <CMChessboard :fen="fen" :orientation="orientation" :validMoves="exploring ? availableMoves : []"
+                :flagBadMove="false" :canPromoteToAnyPiece="false"
                 :boardSize="boardSize" @board-move="boardMove" />
       </div>
     
-      <div id="game-movelist-container" :style="styleMoveList">
+      <!-- Explore: from the position shown, any moves, with Stockfish's best four -->
+      <div v-if="exploring" id="game-explore" :style="styleMoveList" class="explore-panel">
+        <div class="explore-heading">{{ exploreHeading }}</div>
+        <div class="explore-line">{{ exploreLineText || exploreHint }}</div>
+        <div v-if="exploreOver" class="explore-over" role="status">{{ exploreOver }}</div>
+        <div v-else-if="thinking" class="explore-thinking" role="status">{{ thinkingText }}</div>
+        <div v-for="l in lines" :key="l.uci" class="explore-move" @click="playUci(l.uci)">
+          <span class="explore-san">{{ l.san }}</span>
+          <span class="explore-score" :class="{ 'explore-plus' : l.white > 0, 'explore-minus' : l.white < 0 }">{{ l.text }}</span>
+        </div>
+        <div class="explore-note">{{ exploreNote }}</div>
+      </div>
+
+      <div v-show="!exploring" id="game-movelist-container" :style="styleMoveList">
         <div v-if="moveList.length == 0">
           <p>Loading Game Review</p>
         </div>
@@ -50,7 +64,7 @@
         </div>
       </div>
     </div>
-    <ToolBar :style="styleToolbar" :elements="toolbarElements" :trigger="toolbarTrigger" @toolbar-click="toolbarClick" />
+    <ToolBar :style="styleToolbar" :elements="exploring ? exploreToolbar : toolbarElements" :trigger="toolbarTrigger" @toolbar-click="toolbarClick" />
   </div>
 
   </ion-content>
@@ -75,6 +89,10 @@
   import TopLine from '@/components/TopLine.vue'
   import { useGetData, generateErrorAlertText } from '../../composables/getData.js'
   import { localGetGame } from '@/composables/localGame.js'
+  import { Chess } from 'chess.js'
+  import { analyseLines } from '@/composables/stockfishEngine.js'
+  import { buildAvailableMoves } from '@/composables/blindfoldSupport.js'
+  import { parsePlay, SQUARE_WORD_LIST } from '@/composables/parsePlay.js'
   import { oddsTitle } from '@/composables/pieceOdds.js'
   import { parseWordsSaid , buildWordListFromChoiceList, parseNumberWords } from '@/composables/wordlistSupport.js'
 
@@ -84,7 +102,7 @@
   import { useWindowSizeStore } from '../../stores/windowSizeStore';
   import { translateEnglishWords, translatePhrase } from '@/composables/translation';
 
-  const emit = defineEmits(['where-next','word-list','mic-is-muted'])
+  const emit = defineEmits(['where-next','word-list','mic-is-muted','string-to-speak'])
 
   const props = defineProps({
       wordsSaid : {
@@ -119,7 +137,7 @@
   const explainTourScreen = ref("")
   const explainTourWordsSpokenTrigger = ref(0)
 
-  const wordlistReview = "command scroll up down move first next back last explain done ignore mute listen one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety";
+  const wordlistReview = "command scroll up down move first next back last explain explore game done ignore mute listen one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety";
   const wordlist = ref(wordlistReview)
   emit("word-list",wordlist.value)
 
@@ -138,14 +156,24 @@
   const TOOLBAR_FIRST = 0
   const TOOLBAR_BACK = 1
   const TOOLBAR_NEXT = 2
-  const TOOLBAR_LAST = 3
-  const TOOLBAR_EXPLAIN = 4
+  // (Last is said, "command last": the toolbar has Explore and Explain instead)
+  const TOOLBAR_EXPLORE = 3
+  const TOOLBAR_EXPLAIN = 12
+  const TOOLBAR_TAKE_BACK = 10
+  const TOOLBAR_GAME = 11
 
   const toolbarElements = ref([
     { index : TOOLBAR_FIRST, label : translateEnglishWords("First") ,disabled : true},
     { index : TOOLBAR_BACK, label : translateEnglishWords("Back") ,disabled : true},
     { index : TOOLBAR_NEXT, label : translateEnglishWords("Next") ,disabled : false},
-    { index : TOOLBAR_LAST, label : translateEnglishWords("Last") ,disabled : false},
+    { index : TOOLBAR_EXPLORE, label : translateEnglishWords("Explore") ,disabled : false},
+    { index : TOOLBAR_EXPLAIN, label : translateEnglishWords("Explain") ,disabled : false},
+  ])
+  var atLastMove = false            // Next (and "command last") have nothing to do
+  // while exploring: take back a move, back to the game, Explain
+  const exploreToolbar = ref([
+    { index : TOOLBAR_TAKE_BACK, label : translatePhrase("Take Back") ,disabled : true},
+    { index : TOOLBAR_GAME, label : translateEnglishWords("Game") ,disabled : false},
     { index : TOOLBAR_EXPLAIN, label : translateEnglishWords("Explain") ,disabled : false},
   ])
 
@@ -324,8 +352,6 @@
     updateWidthHeights()
   })
   
-  function boardMove(arrayIndex,from,to) {
-  }
 
   function onClick(color,index) {
     var newFen = ""
@@ -358,7 +384,7 @@
     toolbarElements.value[TOOLBAR_FIRST].disabled = (selectedMoveColor == "" &&  selectedMoveIndex == -1)
     toolbarElements.value[TOOLBAR_BACK].disabled = toolbarElements.value[TOOLBAR_FIRST].disabled
 
-    var atLastMove = false
+    atLastMove = false
     if (selectedMoveIndex == moveList.value.length - 1)
       if (moveList.value[index].blackFen == undefined || moveList.value[index].blackFen == "")
         atLastMove = true
@@ -366,15 +392,32 @@
         if (selectedMoveColor == "black")
           atLastMove = true
     
-    toolbarElements.value[TOOLBAR_LAST].disabled = atLastMove
-    toolbarElements.value[TOOLBAR_NEXT].disabled = toolbarElements.value[TOOLBAR_LAST].disabled
+    toolbarElements.value[TOOLBAR_NEXT].disabled = atLastMove
     toolbarTrigger.value++
 
     const id = (color == "" || index < 0) ? 0 : index
     const moveElement = document.getElementById("move" + id)
     //console.log("move Element",moveElement)
     if (moveElement != null)
-      moveElement.scrollIntoView()
+      scrollMoveIntoView(moveElement)
+  }
+
+  // Centre the move in the move list by scrolling only the list. (scrollIntoView
+  // also scrolls the page around it, which pushed the board up near the game's end,
+  // where the list can't scroll any further.)
+  function scrollMoveIntoView(moveElement) {
+    let list = moveElement.parentElement
+    while (list && list != document.body) {
+      const overflow = getComputedStyle(list).overflowY
+      if ((overflow == "auto" || overflow == "scroll") && list.scrollHeight > list.clientHeight)
+        break
+      list = list.parentElement
+    }
+    if (!list || list == document.body)
+      return
+    const listBox = list.getBoundingClientRect()
+    const moveBox = moveElement.getBoundingClientRect()
+    list.scrollTop += (moveBox.top + moveBox.height / 2) - (listBox.top + listBox.height / 2)
   }
 
   // START Explain Tour Routines
@@ -402,7 +445,7 @@
         break
       case "done" :
         showState.value = SHOW_GAME
-        wordlist.value = wordlistReview
+        wordlist.value = exploring.value ? wordlistExplore : wordlistReview
         emit("word-list",wordlist.value)
 
         wordlistTrigger.value++
@@ -440,13 +483,159 @@
       case TOOLBAR_NEXT :
         processWords("command next")
         break
-      case TOOLBAR_LAST :
-        processWords("command last")
-        break
       case TOOLBAR_EXPLAIN :
         processWords("command explain")
         break
+      case TOOLBAR_EXPLORE :
+        startExplore()
+        break
+      case TOOLBAR_TAKE_BACK :
+        takeBack()
+        break
+      case TOOLBAR_GAME :
+        backToGame()
+        break
     }
+  }
+
+  // ---- Explore: from the position shown, the player makes any moves, and Stockfish
+  // (on the device) shows its best four with their scores; Game goes back to the game
+  // where it was. Voice: "command explore", then "play" and a move plays it (any legal
+  // move, Stockfish's or not: "play knight f three", "play e four", "play g one f three"),
+  // "command back" takes one back, "command game".
+  const exploring = ref(false)
+  const availableMoves = ref([])
+  const lines = ref([])                 // { uci, san, white (score for White), text }
+  const thinking = ref(false)
+  const exploreOver = ref("")
+  const exploreLineText = ref("")
+  const exploreHeading = ref("")
+  const voiceOn = connectionStore.getUseVoice != "no"
+  const exploreHint = translatePhrase("Make a move on the board, or tap one of Stockfish's.") +
+                      (voiceOn ? " (" + translateEnglishWords("play") + " " + translateEnglishWords("move") + ")" : "")
+  const MOVE_WORDS = "play rook bishop knight king queen pawn takes capture castle short long to " + SQUARE_WORD_LIST
+  const wordlistExplore = wordlistReview + " " + MOVE_WORDS
+  const thinkingText = translatePhrase("Stockfish is thinking") + "..."
+  const exploreNote = translatePhrase("Scores are for White: + White is better, - Black is better.")
+  var exploreChess = null
+  var exploreFromFen = ""
+  var analysisToken = 0
+
+  function startExplore() {
+    exploreFromFen = fen.value
+    exploreChess = new Chess(fen.value)
+    exploreHeading.value = translatePhrase("Exploring from") + " " + positionName()
+    exploring.value = true
+    wordlist.value = wordlistExplore
+    emit("word-list", wordlist.value)
+    wordlistTrigger.value++
+    exploreChanged()
+  }
+
+  // "play" and a move, while exploring: any legal move. Something heard that
+  // isn't possible is said back with "Not possible."
+  function moveSaid(words, from) {
+    const result = parsePlay(words, from, availableMoves, false)
+    if (result[0] == "ambiguous") {
+      emit("string-to-speak", true, words.slice(from).join(" ") + ". " + translatePhrase("Not possible."), true)
+      return
+    }
+    if (result[0] == "play")
+      boardMove(result[1])
+  }
+
+  // "the start" or "12...Nf6"
+  function positionName() {
+    if (selectedMoveIndex < 0 || selectedMoveColor == "")
+      return translatePhrase("the start")
+    const item = moveList.value[selectedMoveIndex]
+    return (selectedMoveIndex + 1) + (selectedMoveColor == "white" ? ". " + item.whiteSan : "... " + item.blackSan)
+  }
+
+  function backToGame() {
+    analysisToken++
+    exploring.value = false
+    thinking.value = false
+    fen.value = exploreFromFen
+    availableMoves.value = []
+    wordlist.value = wordlistReview
+    emit("word-list", wordlist.value)
+    wordlistTrigger.value++
+    toolbarTrigger.value++
+  }
+
+  function boardMove(i) {
+    const chosen = exploring.value && availableMoves.value[i] && availableMoves.value[i].chessJS
+    if (chosen)
+      play({ from : chosen.from, to : chosen.to, promotion : chosen.promotion })
+  }
+
+  function playUci(uci) {
+    play({ from : uci.slice(0, 2), to : uci.slice(2, 4), promotion : uci[4] })
+  }
+
+  function play(move) {
+    try { exploreChess.move(move) } catch (e) { return }
+    exploreChanged()
+  }
+
+  function takeBack() {
+    if (exploreChess.history().length == 0)
+      return
+    exploreChess.undo()
+    exploreChanged()
+  }
+
+  // the moves made while exploring, numbered from where it started ("12...Nf6 13. e4")
+  function lineText() {
+    const parts = exploreFromFen.split(" ")
+    let number = parseInt(parts[5]) || 1
+    let white = parts[1] == "w"
+    const out = []
+    exploreChess.history().forEach((san, i) => {
+      if (white) out.push(number + ". " + san)
+      else out.push((i == 0 ? number + "... " : "") + san)
+      if (!white) number++
+      white = !white
+    })
+    return out.join(" ")
+  }
+
+  async function exploreChanged() {
+    fen.value = exploreChess.fen()
+    availableMoves.value = buildAvailableMoves(exploreChess.moves({ verbose : true }), false)
+    exploreLineText.value = lineText()
+    exploreToolbar.value[0].disabled = exploreChess.history().length == 0
+    toolbarTrigger.value++
+    lines.value = []
+    exploreOver.value = ""
+    if (exploreChess.isGameOver()) {
+      thinking.value = false
+      exploreOver.value = exploreChess.isCheckmate() ? translatePhrase("Checkmate") :
+                          exploreChess.isStalemate() ? translatePhrase("Stalemate") : translatePhrase("Draw")
+      return
+    }
+    const token = ++analysisToken
+    thinking.value = true
+    const fenNow = exploreChess.fen()
+    const whiteToMove = exploreChess.turn() == "w"
+    let found = []
+    try { found = await analyseLines(fenNow, 4, 800) } catch (e) {}
+    if (token != analysisToken)
+      return                          // the position changed while it thought
+    thinking.value = false
+    lines.value = found.map((l) => {
+      const test = new Chess(fenNow)
+      let san = l.move
+      try { san = test.move({ from : l.move.slice(0, 2), to : l.move.slice(2, 4), promotion : l.move[4] }).san } catch (e) {}
+      const sign = whiteToMove ? 1 : -1
+      if (l.score.type == "mate") {
+        const white = sign * Math.sign(l.score.value) * 1000
+        return { uci : l.move, san, white, text : (white > 0 ? "#" : "-#") + Math.abs(l.score.value) }
+      }
+      const white = sign * l.score.value / 100
+      return { uci : l.move, san, white, text : (white > 0 ? "+" : "") + white.toFixed(2) }
+    })
   }
 
   function parseCommands(words,currentWordIndex) {
@@ -480,6 +669,10 @@
           return ["move", moveIndex]
         }
         // add choices here
+        if (currentWord == "explore")
+          return ["explore",""]
+        if (currentWord == "game")
+          return ["game",""]
         if (currentWord == "next")
           return ["next",""]
         if (currentWord == "back")
@@ -507,7 +700,29 @@
       explainTourWordsSpokenTrigger.value++
       return;
     }
+    // while exploring
+    if (exploring.value) {
+      const words = text.toLowerCase().split(" ").filter((w) => w != "")
+      const playAt = words.indexOf("play")
+      if (playAt >= 0) {
+        moveSaid(words, playAt + 1)
+        return
+      }
+      if (returnArray[0] == "game") backToGame()
+      else if (returnArray[0] == "back") takeBack()
+      else if (returnArray[0] == "explain") explainTourInitialize(null)
+      else if (returnArray[0] == "done") emit("where-next",whoSent)
+      else if (returnArray[0] == "mute" || returnArray[0] == "listen") {
+        microphoneIsMuted.value = returnArray[0] == "mute"
+        emit("mic-is-muted",microphoneIsMuted.value)
+        connectionStore.setMicrophoneIsMuted(microphoneIsMuted.value)
+      }
+      return
+    }
     switch (returnArray[0]) {
+      case "explore" :
+        startExplore()
+        break
       case "scroll" :
         scrollElement("game-movelist-container",returnArray[1])
         break
@@ -539,7 +754,7 @@
             onClick("white",selectedMoveIndex + 1)
         break
       case "last" :
-        if (toolbarElements.value[TOOLBAR_LAST].disabled == true)
+        if (atLastMove)
           break
         const lastMoveColor = (moveList.value[moveList.value.length - 1].blackFen != undefined &&
                   moveList.value[moveList.value.length - 1].blackFen != "") ? "black" : "white"
@@ -643,6 +858,18 @@
 .movelist-row {
   height : 12px;
 }
+.explore-panel { overflow-y: auto; padding: 4px 2px; }
+.explore-heading { font-weight: 700; margin-bottom: 4px; }
+.explore-line { margin-bottom: 8px; min-height: 1.2em; }
+.explore-thinking, .explore-over { font-style: italic; margin: 6px 0; }
+.explore-over { font-weight: 700; font-style: normal; }
+.explore-move { display: flex; justify-content: space-between; padding: 8px 10px; margin: 4px 0;
+                border-radius: 6px; cursor: pointer; background: rgba(var(--ion-color-primary-rgb), 0.12); }
+.explore-san { font-weight: 600; }
+.explore-score { font-variant-numeric: tabular-nums; }
+.explore-plus { color: var(--ion-color-success); }
+.explore-minus { color: var(--ion-color-danger); }
+.explore-note { font-size: 0.8em; opacity: 0.7; margin-top: 8px; }
 
 .movelist-number {
   display: inline-block;

@@ -1,22 +1,22 @@
 # Verbal Chess + Opening Trainer
 
-This copy of Verbal Chess adds **Train Openings**: the app plays the opponent's
-moves of each line of an opening repertoire and you say yours, by voice, as in
-a Lichess interactive lesson. It runs at https://rasaro75.github.io.
+This copy of Verbal Chess adds an **opening trainer**: the app plays the
+opponent's moves of each line of your PGN repertoire and you say yours, by
+voice. It runs at https://rasaro75.github.io.
 
-- Main menu → *Train Openings* (or say "command openings").
-- Choose **white**, **black**, **both** or **mistakes**; lines come in random
-  order (failed and new lines first) or **in order**.
-- While training: say your move as in Verbal Chess; **repeat**, **moves**,
-  **hint**, **answer**, **restart**, **skip**, **score**, **board**, **stop**,
-  **describe** …, **mute** / **listen**.
-- *Load PGN* reads your repertoire files (every main line and variation
-  becomes a line to train). The repertoire and the progress are kept on the
-  device only; nothing is uploaded.
+- Main menu → *Opening Trainer* / *Entrenar aperturas* (or say "command trainer").
+- *Load PGN* reads your repertoire files (every main line and variation becomes
+  a line to train). The repertoire and the progress stay on the device only.
+- Choose white, black, both or mistakes; random order (failed and new lines
+  first) or in order. While training: your move, repeat, moves, hint, answer,
+  restart, skip, score, board, stop.
+- In Spanish, moves follow a nomenclature of their own (src/composables/spanishMoves.js):
+  piece, then the piece's file or rank if needed, then the square ("caballo be de dos");
+  captures by square or by piece ("caballo por de cinco", "caballo por peón");
+  files as letters or alfa … hotel.
+- A quiet Bluetooth hands-free microphone is raised (up to 4 times) before
+  recognition (public/recognizer-processor.js).
 - This copy is kept out of search engines.
-
-The speech recognizer (`public/vosk-local.js`) and the speech models are served
-from this site, so it does not depend on any other server.
 
 ---
 
@@ -33,6 +33,10 @@ This is the web app (Vue 3 + Ionic, installable as a PWA).
 this repository and published automatically on every change to `main`.
 
 The iOS and Android apps and the Verbal Chess server are separate projects.
+
+**News about the programs:** sign up at
+[henryfeldman.substack.com](https://henryfeldman.substack.com).
+Questions, ideas, something missing? Just email me (see Contact in the app).
 
 ## Two modes
 
@@ -100,6 +104,12 @@ VITE_ALLOWED_HOSTS=your-name.ngrok-free.dev
   repository's `speech-models` release, or from Alpha Cephei if that's
   missing. The *Speech models* workflow (run by hand from the Actions tab)
   refreshes the release.
+- **Preview**: features not public yet (now: Visualization and Puzzles)
+  are in the published build but hidden from the main menu. Open the app
+  once with `?preview=on` to see them on that device; `?preview=off` hides
+  them again. To make them public, remove the `v-if="preview"` from the
+  two main menu items (MainMenuView.vue) and the `if (preview)` checks
+  under them.
 - **verbalchess.fun** (server mode): `npm run build:release`, then upload
   `dist/` to the server.
 
@@ -122,6 +132,12 @@ VITE_ALLOWED_HOSTS=your-name.ngrok-free.dev
   | `localTour.js` | explanation pages from `public/assets/doc_html/` |
   | `deviceVoices.js` | the device's voices |
   | `pieceOdds.js`, `pgnExport.js` | piece odds, game export |
+  | `boardColors.js`, `pieceSprites.js` | board color schemes, piece styles (both modes) |
+  | `whoGuardsWhom.js`, `visualizationProgress.js` | the Visualization exercises (both modes): Who's Guarding Whom, ported from ChessVis; progress on the device |
+  | `puzzleData.js` | Puzzles: Lichess puzzles (CC0) chosen on the device by category and rating, the player's Glicko-2 rating, and the history (IndexedDB) so none repeat. The files come from `cli_build_puzzles.php` in the server repo, published as the `verbalchess/puzzles` repo; `public/puzzles_sample` is a small sample for development |
+  | `userData.js`, `dataRules.js` | the user's data as a change log on each device (IndexedDB), and what follows the user between devices (both modes). See the doc "Your data in one place you own" |
+  | `dropboxSync.js` | sync through the user's own Dropbox: each device's log as files in `Apps/Verbal Chess/.sync/devices/`, PKCE sign-in with offline access |
+  | `boardRebuild.js`, `moveFollowing.js` | Static Board and Move Following: putting pieces back (tap or voice), and the games to follow, including Specific Pieces made up on the device. Their data, `public/static_boards`, `public/move_games` and `public/move_random`, comes from `cli_export_visualization.php` in the server repo |
 
 - Server calls go through `useGetData()` in `getData.js`. In standalone mode
   each screen calls the matching `local...` function instead, which answers
@@ -129,6 +145,44 @@ VITE_ALLOWED_HOSTS=your-name.ngrok-free.dev
 - Everything said and shown is translated (English, Spanish, French, German,
   Italian, Portuguese) from `translationText.js`. Every word the app listens
   for must be in it.
+
+## Board colors and piece styles
+
+Both are chosen in Board Preferences, saved on the device, and shown with a
+preview next to each name. Their number in the list is their position in
+the list in the code, and that number is what the player says to choose
+one. Once a color scheme or style is released, keep its `pref` value: it's
+what devices have saved.
+
+**Adding a board color scheme:** one line in `BOARD_COLOR_SCHEMES` in
+`src/composables/boardColors.js`, with the light and dark square colors.
+The app writes the CSS for it, picks black or white coordinate letters, and
+draws the preview. While developing, the console warns if the two squares
+are too alike to tell apart.
+
+**Adding a piece style:**
+
+1. Get the 12 piece SVGs (`wK.svg wQ.svg wR.svg wB.svg wN.svg wP.svg`, then
+   the same with `b`). Lichess's sets are in
+   [lila/public/piece](https://github.com/lichess-org/lila/tree/master/public/piece).
+   Check the license in Lichess's
+   [COPYING.md](https://github.com/lichess-org/lila/blob/master/COPYING.md):
+   verbalchess.fun is commercial, so nothing marked NC (non-commercial).
+2. Make the sprite:
+
+   ```
+   node scripts/make-piece-sprite.mjs <folder> public/assets/pieces/<name>.svg "<Name> pieces by <author>, <license>, <link>"
+   ```
+
+   It puts all 12 in one file, with each piece's styles and ids made its
+   own so they don't clash.
+3. Add one line to `PIECE_STYLES` in `src/composables/pieceSprites.js`.
+4. Credit it under License below; if the license asks for its text (MIT,
+   Apache), put that in `public/assets/pieces/`.
+
+One-color and rotated pieces (blindfold stepping stones, playing across
+the table) are built from the style's sprite when a board is made, so a new
+style works with them automatically.
 
 ## Contributing
 
@@ -145,6 +199,22 @@ own licenses:
   separate Web Worker; its license and source links are in
   `public/stockfish/`.
 - `src/cm-chessboard/`: cm-chessboard by Stefan Haack, MIT.
+- `public/assets/pieces/standard.svg`: the Wikimedia Commons pieces by
+  Cburnett and Rfc1394, CC BY-SA 3.0, as modified for cm-chessboard.
+- The other piece styles in `public/assets/pieces/`, from the sets
+  [Lichess](https://github.com/lichess-org/lila/blob/master/COPYING.md)
+  uses, converted by `scripts/make-piece-sprite.mjs`:
+  - `fantasy.svg`, `spatial.svg`, `celtic.svg`: Maurizio Monge,
+    [MIT](https://github.com/maurimo/chess-art) (`LICENSE-chess-art.txt`).
+  - `chessnut.svg`: Alexis Luengas,
+    [Apache 2.0](https://github.com/LexLuengas/chessnut-pieces) (`LICENSE-chessnut.txt`).
+  - `kiwen-suwi.svg`: neverRare, CC BY 4.0.
+  - `totoy.svg`: Kosal Sen, CC BY 4.0.
+  - `papercut.svg`: Nikolay Anzarov, CC BY 4.0.
+- `public/vosk.js`: [vosk-browser](https://github.com/ccoreilly/vosk-browser)
+  0.0.8 by Ciaran O'Reilly, Apache 2.0, with one addition by Henry Feldman:
+  `KaldiRecognizer.setGrammar(grammar, sampleRate)`, which the app uses to
+  change the word list. It's served from this site so speech works offline.
 - The Vosk speech models (downloaded, not in the repository): Apache 2.0,
   from [alphacephei.com/vosk/models](https://alphacephei.com/vosk/models).
 - `public/openings.json`: the opening book, Henry Feldman's analysis of

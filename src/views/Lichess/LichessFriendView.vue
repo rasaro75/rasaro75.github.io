@@ -17,9 +17,17 @@
               <h1>{{ loadingFriendsString }}</h1>
             </ion-label>
           </ion-item>
-          <ion-item>
+          <!-- what to say: voice only -->
+          <ion-item v-if="connectionStore.getUseVoice != 'no'">
             <ion-label color="danger" >
               {{ friendInfoString }}
+            </ion-label>
+          </ion-item>
+          <!-- the user's invite link (composables/lichessInvite.js) -->
+          <ion-item v-if="myInviteLink != ''" lines="none">
+            <ion-label class="ion-text-wrap">
+              <p>{{ inviteLinkText }} <b class="invite-link">{{ myInviteLink }}</b></p>
+              <p v-if="inviteStatus != ''">{{ inviteStatus }}</p>
             </ion-label>
           </ion-item>
           <ion-item v-for="item in onlineFriends" v-bind:key="item.index" @click="onClick(item.index)">
@@ -58,8 +66,9 @@
   import { useGetData , getLichessData, generateErrorAlertText } from '../../composables/getData.js'
   import { parseWordsSaid , buildWordListFromChoiceList, parseNumberWords } from '@/composables/wordlistSupport.js'
   import { translateEnglishWords, translatePhrase } from '@/composables/translation.js';
+  import { inviteLink } from '@/composables/lichessInvite.js'
 
-  const emit = defineEmits(['where-next','word-list','mic-is-muted'])
+  const emit = defineEmits(['where-next','word-list','mic-is-muted','string-to-speak'])
 
   const props = defineProps({
       wordsSaid : {
@@ -95,7 +104,7 @@
 
   const wordlistTrigger = ref(0)
 
-  const wordlistFriends = "command scroll up down challenge explain done ignore mute listen one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety";
+  const wordlistFriends = "command scroll up down challenge invite explain done ignore mute listen one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety";
   const wordlist = ref(wordlistFriends)
   emit("word-list",wordlistFriends)
 
@@ -106,10 +115,41 @@
   const showState = ref(SHOW_FRIENDS)
 
   const TOOLBAR_EXPLAIN = 0
+  const TOOLBAR_INVITE = 1
+
+  // Friends open this link to get a challenge to the user filled in
+  const myInviteLink = ref((connectionStore.getLichessUserid != "") ? inviteLink(connectionStore.getLichessUserid) : "")
+  const inviteLinkText = translatePhrase("Friends can play you from this link:")
+  const inviteStatus = ref("")
 
   const toolbarElements = ref([
     { index : TOOLBAR_EXPLAIN, label : translateEnglishWords("Explain") ,disabled : false},
   ])
+  if (myInviteLink.value != "")
+    toolbarElements.value.push({ index : TOOLBAR_INVITE, label : translateEnglishWords("Invite Link") ,disabled : false})
+
+  // the phone's share sheet where there is one, otherwise the clipboard
+  async function shareInviteLink() {
+    if (myInviteLink.value == "")
+      return
+    const text = translatePhrase("Play me on Lichess with Verbal Chess:")
+    try {
+      if (navigator.share) {
+        await navigator.share({ title : "Verbal Chess", text : text, url : myInviteLink.value })
+        return
+      }
+    } catch (e) {
+      if (e && e.name == "AbortError")       // the user closed the share sheet
+        return
+    }
+    try {
+      await navigator.clipboard.writeText(myInviteLink.value)
+      inviteStatus.value = translateEnglishWords("Invite Link Copied")
+      emit("string-to-speak", true, inviteStatus.value)
+    } catch (e) {
+      inviteStatus.value = translatePhrase("Copy the link above to send it.")
+    }
+  }
   const toolbarTrigger = ref(0)
 
   const styleToolbar = ref(buildStyleToolbar(availableWidthHeight()))
@@ -193,6 +233,9 @@
       case TOOLBAR_EXPLAIN :
         processWords("command explain")
         break
+      case TOOLBAR_INVITE :
+        processWords("command invite")
+        break
     }
   }
 
@@ -238,6 +281,9 @@
         }
         
         // add choices here
+        if (currentWord == "invite") {
+          return ["invite",""]
+        }
         if (currentWord == "challenge") {
           const gameIndex = parseNumberWords(nextWord,nextNextWord)
           return ["challenge", gameIndex]
@@ -274,6 +320,9 @@
           break
         onClick(friendIndex)
         break
+      case "invite" :
+        shareInviteLink()
+        break
       case "explain" :
         explainTourInitialize(null)
         break
@@ -302,8 +351,16 @@
       return
     }
 
+    // Lichess answers one line per person followed (ndjson); following just
+    // one, the answer is a single line of JSON, which arrives already parsed
     var ids = []
-    const friends = json.split("\n");
+    if (json != null && typeof json == "object") {
+      if (json.hasOwnProperty('id'))
+        ids.push(json['id'])
+      getOnlineFriends(ids.join(","))
+      return
+    }
+    const friends = (typeof json == "string") ? json.split("\n") : [];
     //console.log("***** Friends",friends)
     if (friends.length == 0)
             return;
@@ -383,6 +440,11 @@
 </script>
 
 <style scoped>
+
+.invite-link {
+  user-select: all;
+  word-break: break-all;
+}
 
 #gamehistory-selector-container {
   position : relative;
