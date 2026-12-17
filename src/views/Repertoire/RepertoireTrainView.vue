@@ -75,7 +75,6 @@
   import { buildStyleToolbar, buildStyleTopline, availableWidthHeight, buildStyleMiddle,
            calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
   import { trainerText } from '@/composables/repertoireTranslations.js'
-  import { deviceSpeechUnlocked } from '@/composables/deviceSpeechUnlock.js'
   import { parseSpanishMove, SPANISH_MOVE_WORDS } from '@/composables/spanishMoves.js'
   import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
            loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
@@ -106,7 +105,7 @@
 
   // ---- words the recognizer listens for
 
-  const menuWords = "command white black both mistakes review random order in normal car done mute listen ignore"
+  const menuWords = "command white black both mistakes review random order in done mute listen ignore"
   const trainCommandWords = "command repeat moves hint answer restart skip next score stop done mute listen board"
   const wordlistMenu = menuWords
   // in Spanish, moves follow Rafa's own nomenclature (spanishMoves.js)
@@ -142,15 +141,12 @@
     const all = setSummary(lines, progress)
     items.push({ key : "mistakes", label : T.reviewMistakes, detail : T.mistakesDetail(all.mistakes) })
     items.push({ key : "order", label : options.order == "random" ? T.orderRandom : T.orderSequence, detail : T.orderDetail })
-    items.push({ key : "voice", label : T.voiceMode(isCarVoice(), deviceSpeechUnlocked.value), detail : T.voiceModeDetail })
 
     menuItems.value = items
     hasCustom.value = repertoire.custom
     repertoireSourceText.value = repertoire.custom ? T.loaded(repertoire.name, lines.length) : T.noRepertoire
   }
   buildMenu()
-  // the first tap in normal mode turns on the phone's voice (App.vue)
-  watch(deviceSpeechUnlocked, () => buildMenu())
 
   // ---- training state
 
@@ -292,20 +288,7 @@
       case "order" :
         setOrder(options.order == "random" ? "sequence" : "random")
         break
-      case "voice" :
-        setCarVoice(!isCarVoice())
-        break
     }
-  }
-
-  // voice mode, read by App.vue: normal (the device's voice) or car
-  function isCarVoice() {
-    try { return localStorage.getItem("trainer_voice_mode") == "car" } catch (e) { return false }
-  }
-  function setCarVoice(car) {
-    try { localStorage.setItem("trainer_voice_mode", car ? "car" : "normal") } catch (e) { /* not saved */ }
-    buildMenu()
-    say(car ? T.sayCar : T.sayNormal, false)
   }
 
   function setOrder(order) {
@@ -564,7 +547,7 @@
                            done : "stop", mute : "mute", listen : "listen", board : "board" }
   const MENU_COMMANDS = { white : "white", black : "black", both : "both", mistakes : "mistakes", mistake : "mistakes",
                           review : "mistakes", random : "random", order : "sequence", sequence : "sequence",
-                          done : "done", mute : "mute", listen : "listen", score : "score", car : "car", normal : "normal" }
+                          done : "done", mute : "mute", listen : "listen", score : "score" }
 
   function findCommand(words, table) {
     for (const w of words)
@@ -586,8 +569,6 @@
         case "white" : case "black" : case "both" : case "mistakes" :
           startSet(cmd); break
         case "random" : setOrder("random"); break
-        case "car" : setCarVoice(true); break
-        case "normal" : setCarVoice(false); break
         case "sequence" : setOrder("sequence"); break
         case "done" : emit("where-next", "/"); break
         case "mute" : setMuted(true); break

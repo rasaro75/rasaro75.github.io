@@ -452,7 +452,6 @@
 
 <script setup>
   import { speakWithDeviceVoice, DEVICE_VENDOR } from '@/composables/deviceVoices.js'
-  import { deviceSpeechUnlocked, unlockDeviceSpeech } from '@/composables/deviceSpeechUnlock.js'
   import { espeakWavUrl, preloadEspeak } from '@/composables/espeakVoice.js'
   import { isReturnFromLichess, LICHESS_RETURN_ACTION } from '@/composables/lichessLogin.js'
   import { LICHESS_INVITE_ACTION, isLichessUsername, setLichessInvite, lichessInviteDestination } from '@/composables/lichessInvite.js'
@@ -1135,7 +1134,7 @@
     // or the system voices (the device's own), as chosen in Select Voices (cloud unless
     // changed there). A system voice not chosen is
     // the language's first voice for the player and second for the opponent.
-    if (!cloudVoicesOn() || trainerUsesDeviceVoice()) {
+    if (!cloudVoicesOn()) {
       const system = systemVoice(!usePlayerVoice)
       speakDeviceVoice(whatToSay, system.lang, system.name, !usePlayerVoice)
       return
@@ -1166,30 +1165,6 @@
   var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
   var microphoneReleased = false     // released for speech, to be reopened
 
-  // The opening trainer's normal mode speaks with the device's own voice (on the
-  // phone, no connection needed); its car mode keeps the page's voices, which
-  // keep the microphone working over a Bluetooth hands-free.
-  // The device's voice only speaks after a tap (deviceSpeechUnlock.js): until the
-  // first tap on the trainer's screen, normal mode also uses the page's voices,
-  // so it is never silent and the microphone is never left closed.
-  function trainerNormalMode() {
-    try {
-      return localStorage.getItem("trainer_voice_mode") != "car"
-    } catch (e) {
-      return true
-    }
-  }
-  function trainerUsesDeviceVoice() {
-    if (showState.value != SHOW_OPENING_TRAINER)
-      return false
-    return trainerNormalMode() && deviceSpeechUnlocked.value
-  }
-  function unlockOnTrainerTap() {
-    if (showState.value == SHOW_OPENING_TRAINER && trainerNormalMode())
-      unlockDeviceSpeech()
-  }
-  document.addEventListener("touchend", unlockOnTrainerTap, { capture : true })
-  document.addEventListener("click", unlockOnTrainerTap, { capture : true })
 
   // a phrase whose end iOS never reports would keep the microphone closed:
   // after 2 seconds of silence, count it as ended

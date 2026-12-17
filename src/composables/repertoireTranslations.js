@@ -15,8 +15,6 @@ export const REPERTOIRE_WORDS = [
   { en : "score", es : "marcador" },
   { en : "stop", es : "parar" },
   { en : "trainer", es : "entrenador" },
-  { en : "car", es : "coche" },
-  { en : "normal", es : "normal" },
 ]
 
 const TEXT = {
@@ -32,7 +30,7 @@ const TEXT = {
     orderRandom : "Order: random (failed and new lines first)",
     orderSequence : "Order: in order",
     orderDetail : "Tap, or say random / in order, to change",
-    helpMenu : "Say: <b>white</b>, <b>black</b>, <b>both</b>, <b>mistakes</b>, <b>random</b> or <b>in order</b>, <b>normal</b> or <b>car</b>, <b>done</b>.",
+    helpMenu : "Say: <b>white</b>, <b>black</b>, <b>both</b>, <b>mistakes</b>, <b>random</b> or <b>in order</b>, <b>done</b>.",
     helpTrain : "While training: your move (as in Verbal Chess), <b>repeat</b>, <b>moves</b>, <b>hint</b>, <b>answer</b>, <b>restart</b>, <b>skip</b>, <b>score</b>, <b>stop</b>, <b>describe</b>…, <b>mute</b> / <b>listen</b>.",
     loadPgn : "Load PGN",
     remove : "Remove",
@@ -55,11 +53,6 @@ const TEXT = {
     lineIntro : (color, num) => color + ", line " + num + ".",
     yourMove : "Your move.",
     nextLine : "Next line.",
-    voiceMode : (car, unlocked) => car ? "Voice: car mode (hands-free)" :
-      unlocked ? "Voice: normal mode (the phone's own voice)" : "Voice: normal mode (tap the screen once to turn on the phone's voice)",
-    voiceModeDetail : "Normal: the phone's voice, no connection needed. Car: the voices that work with a Bluetooth hands-free. Tap, or say normal / car.",
-    sayCar : "Car mode.",
-    sayNormal : "Normal mode.",
     ambiguous : "Ambiguous move. Please repeat the move.",
     illegal : "Illegal move. Please repeat the move.",
     notUnderstood : "I did not understand. Please repeat the move.",
@@ -97,7 +90,7 @@ const TEXT = {
     orderRandom : "Orden: aleatorio (primero falladas y nuevas)",
     orderSequence : "Orden: secuencial",
     orderDetail : "Toca, o di aleatorio / en orden, para cambiarlo",
-    helpMenu : "Di: <b>blancas</b>, <b>negras</b>, <b>ambos</b>, <b>errores</b>, <b>aleatorio</b> o <b>en orden</b>, <b>normal</b> o <b>coche</b>, <b>hecho</b>.",
+    helpMenu : "Di: <b>blancas</b>, <b>negras</b>, <b>ambos</b>, <b>errores</b>, <b>aleatorio</b> o <b>en orden</b>, <b>hecho</b>.",
     helpTrain : "Entrenando: tu jugada (p. ej. <i>eco cinco</i>, <i>caballo efe tres</i>, <i>caballo be de dos</i>, <i>caballo por de cinco</i>, <i>caballo por peón</i>, <i>enroque corto</i>), <b>repetir</b>, <b>movimientos</b>, <b>pista</b>, <b>solución</b>, <b>reiniciar</b>, <b>saltar</b>, <b>marcador</b>, <b>parar</b>, <b>describir</b>…, <b>silenciar</b> / <b>escuchar</b>.",
     loadPgn : "Cargar PGN",
     remove : "Quitar",
@@ -120,11 +113,6 @@ const TEXT = {
     lineIntro : (color, num) => color + ", línea " + num + ".",
     yourMove : "Mueve.",
     nextLine : "Siguiente línea.",
-    voiceMode : (car, unlocked) => car ? "Voz: modo coche (manos libres)" :
-      unlocked ? "Voz: modo normal (voz del iPhone)" : "Voz: modo normal (toca la pantalla una vez para activar la voz del iPhone)",
-    voiceModeDetail : "Normal: la voz del propio móvil, sin conexión. Coche: las voces que funcionan con el manos libres Bluetooth. Toca, o di normal / coche.",
-    sayCar : "Modo coche.",
-    sayNormal : "Modo normal.",
     ambiguous : "Movimiento ambiguo. Por favor, repita movimiento.",
     illegal : "Movimiento ilegal. Por favor, repita movimiento.",
     notUnderstood : "No le he entendido. Por favor, repita movimiento.",
