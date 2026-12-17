@@ -359,7 +359,7 @@
     if (currentSetKey == "mistakes")
       currentSet = currentSet.filter(l => !(progress[l.id] && progress[l.id].lastOk === true))
     if (currentSet.length == 0) {
-      say((prefix ? prefix + " " : "") + T.sayAllReviewed, false)
+      say((prefix ? prefix + "\t" : "") + T.sayAllReviewed, false)
       pendingTimer = setTimeout(backToMenu, 2500)
       return
     }
@@ -380,7 +380,7 @@
     playTitle.value = colorName + " " + l.num
     // spoken: nothing about the line itself; "Next line." between lines,
     // then "Your move." with White, or White's first move with Black
-    const intro = prefix ? prefix + " " : ""
+    const intro = prefix ? prefix + "\t" : ""
     if (myColor == "w") {
       waitingForPlayer = true
       showText(T.yourMove)
@@ -464,11 +464,11 @@
     if (wrongTries >= 3) {
       const v = verbal(expected, fenOfCurrentBoard)
       showText(T.moveIsShow(expected))
-      say(T.no + ".\t" + T.moveIs + "\t" + v + ".\t" + T.sayIt, false)
+      say(T.no + "\t" + T.moveIs + "\t" + v + "\t" + T.sayIt, false)
     }
     else {
       showText(T.notThis(played.san))
-      say(T.no + ",\t" + heard + ".\t" + T.tryAgain, false)
+      say(T.no + "\t" + heard + "\t" + T.tryAgain, false)
     }
   }
 
@@ -503,7 +503,7 @@
           const m = c.move(line.san[i])
           parts.push(buildVerbalSan(m, fileWords))
         }
-        say(parts.length ? parts.join(",\t") : T.noMovesYet, false)
+        say(parts.length ? parts.join("\t") : T.noMovesYet, false)
         break
       }
       case "hint" :
@@ -516,7 +516,7 @@
         lineClean = false
         wrongTries = 3
         showText(T.moveIsShow(line.san[ply]))
-        say(T.moveIs + "\t" + verbal(line.san[ply], fenOfCurrentBoard) + ".\t" + T.sayIt, false)
+        say(T.moveIs + "\t" + verbal(line.san[ply], fenOfCurrentBoard) + "\t" + T.sayIt, false)
         break
       case "restart" :
         if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
@@ -681,8 +681,10 @@
   }
 
   // test hook (development only): feed recognised text without a microphone
-  if (import.meta.env.DEV)
+  if (import.meta.env.DEV) {
     window.__trainerSay = (text) => processWords(text)
+    window.__trainerVerbal = (fen, san) => verbal(san, fen)
+  }
 </script>
 
 <style scoped>
