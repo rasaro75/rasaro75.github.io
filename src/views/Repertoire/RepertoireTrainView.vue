@@ -75,6 +75,7 @@
   import { buildStyleToolbar, buildStyleTopline, availableWidthHeight, buildStyleMiddle,
            calculateChessBoardRect, isScreenPortraitOrientation } from '@/composables/screenSize'
   import { trainerText } from '@/composables/repertoireTranslations.js'
+  import { deviceSpeechUnlocked } from '@/composables/deviceSpeechUnlock.js'
   import { parseSpanishMove, SPANISH_MOVE_WORDS } from '@/composables/spanishMoves.js'
   import { loadRepertoire, saveCustomRepertoire, clearCustomRepertoire, parseRepertoirePgn,
            loadProgress, saveProgress, recordResult, pickNextLine, setSummary,
@@ -141,13 +142,15 @@
     const all = setSummary(lines, progress)
     items.push({ key : "mistakes", label : T.reviewMistakes, detail : T.mistakesDetail(all.mistakes) })
     items.push({ key : "order", label : options.order == "random" ? T.orderRandom : T.orderSequence, detail : T.orderDetail })
-    items.push({ key : "voice", label : T.voiceMode(isCarVoice()), detail : T.voiceModeDetail })
+    items.push({ key : "voice", label : T.voiceMode(isCarVoice(), deviceSpeechUnlocked.value), detail : T.voiceModeDetail })
 
     menuItems.value = items
     hasCustom.value = repertoire.custom
     repertoireSourceText.value = repertoire.custom ? T.loaded(repertoire.name, lines.length) : T.noRepertoire
   }
   buildMenu()
+  // the first tap in normal mode turns on the phone's voice (App.vue)
+  watch(deviceSpeechUnlocked, () => buildMenu())
 
   // ---- training state
 

@@ -452,6 +452,7 @@
 
 <script setup>
   import { speakWithDeviceVoice, DEVICE_VENDOR } from '@/composables/deviceVoices.js'
+  import { deviceSpeechUnlocked, unlockDeviceSpeech } from '@/composables/deviceSpeechUnlock.js'
   import { espeakWavUrl, preloadEspeak } from '@/composables/espeakVoice.js'
   import { isReturnFromLichess, LICHESS_RETURN_ACTION } from '@/composables/lichessLogin.js'
   import { LICHESS_INVITE_ACTION, isLichessUsername, setLichessInvite, lichessInviteDestination } from '@/composables/lichessInvite.js'
@@ -1168,15 +1169,27 @@
   // The opening trainer's normal mode speaks with the device's own voice (on the
   // phone, no connection needed); its car mode keeps the page's voices, which
   // keep the microphone working over a Bluetooth hands-free.
-  function trainerUsesDeviceVoice() {
-    if (showState.value != SHOW_OPENING_TRAINER)
-      return false
+  // The device's voice only speaks after a tap (deviceSpeechUnlock.js): until the
+  // first tap on the trainer's screen, normal mode also uses the page's voices,
+  // so it is never silent and the microphone is never left closed.
+  function trainerNormalMode() {
     try {
       return localStorage.getItem("trainer_voice_mode") != "car"
     } catch (e) {
       return true
     }
   }
+  function trainerUsesDeviceVoice() {
+    if (showState.value != SHOW_OPENING_TRAINER)
+      return false
+    return trainerNormalMode() && deviceSpeechUnlocked.value
+  }
+  function unlockOnTrainerTap() {
+    if (showState.value == SHOW_OPENING_TRAINER && trainerNormalMode())
+      unlockDeviceSpeech()
+  }
+  document.addEventListener("touchend", unlockOnTrainerTap, { capture : true })
+  document.addEventListener("click", unlockOnTrainerTap, { capture : true })
 
   // a phrase whose end iOS never reports would keep the microphone closed:
   // after 2 seconds of silence, count it as ended
@@ -1297,13 +1310,22 @@
   // Every phrase in a device voice goes through here (moves, the welcome, the
   // Select Voices sample), so on iPhone and iPad the microphone is always
   // released for it and reopened afterwards.
+  var deviceSpeechChain = Promise.resolve()
   function speakDeviceVoice(text, lang, name, forOpponent) {
     if (IS_APPLE_MOBILE) {
       // when the microphone is closed for the phrase, iOS switches its audio
       // and the first word would be cut off: wait a moment
       const switching = RELEASE_MIC_FOR_SPEECH && !microphoneReleased && mediaStream != null
       startSpeechOnApple()
-      setTimeout(() => speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished), switching ? 400 : 0)
+      // one phrase after another, in order: the first waits for the switch and
+      // the voices list, so without the chain a later piece could go first
+      deviceSpeechChain = deviceSpeechChain
+        .then(() => new Promise((resolve) => setTimeout(resolve, switching ? 400 : 0)))
+        .then(() => speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished))
+        .catch((error) => {
+          console.error("device voice", error)
+          speechFinished()
+        })
     }
     else
       speakWithDeviceVoice(text, lang, name, forOpponent)

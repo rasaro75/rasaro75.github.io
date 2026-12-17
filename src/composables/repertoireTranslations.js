@@ -55,7 +55,8 @@ const TEXT = {
     lineIntro : (color, num) => color + ", line " + num + ".",
     yourMove : "Your move.",
     nextLine : "Next line.",
-    voiceMode : (car) => car ? "Voice: car mode (hands-free)" : "Voice: normal mode (the phone's own voice)",
+    voiceMode : (car, unlocked) => car ? "Voice: car mode (hands-free)" :
+      unlocked ? "Voice: normal mode (the phone's own voice)" : "Voice: normal mode (tap the screen once to turn on the phone's voice)",
     voiceModeDetail : "Normal: the phone's voice, no connection needed. Car: the voices that work with a Bluetooth hands-free. Tap, or say normal / car.",
     sayCar : "Car mode.",
     sayNormal : "Normal mode.",
@@ -119,7 +120,8 @@ const TEXT = {
     lineIntro : (color, num) => color + ", línea " + num + ".",
     yourMove : "Mueve.",
     nextLine : "Siguiente línea.",
-    voiceMode : (car) => car ? "Voz: modo coche (manos libres)" : "Voz: modo normal (voz del iPhone)",
+    voiceMode : (car, unlocked) => car ? "Voz: modo coche (manos libres)" :
+      unlocked ? "Voz: modo normal (voz del iPhone)" : "Voz: modo normal (toca la pantalla una vez para activar la voz del iPhone)",
     voiceModeDetail : "Normal: la voz del propio móvil, sin conexión. Coche: las voces que funcionan con el manos libres Bluetooth. Toca, o di normal / coche.",
     sayCar : "Modo coche.",
     sayNormal : "Modo normal.",

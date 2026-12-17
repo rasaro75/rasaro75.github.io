@@ -145,8 +145,18 @@ export async function speakWithDeviceVoice(text, lang, name, forOpponent, onFini
       const before = utterance[event]
       utterance[event] = (e) => { if (before) before(e); finish() }
     }
+    // a phrase that never even starts is stuck in iOS's queue (asked for without
+    // a tap): clear the queue, or speechSynthesis.speaking stays true and the
+    // microphone is never reopened
+    let started = false
+    const beforeStart = utterance.onstart
+    utterance.onstart = (e) => { started = true; if (beforeStart) beforeStart(e) }
     // a generous limit, in case neither event comes
-    setTimeout(finish, Math.min(20000, 2500 + 150 * text.length))
+    setTimeout(() => {
+      if (!finished && !started)
+        speechSynthesis.cancel()
+      finish()
+    }, Math.min(20000, 2500 + 150 * text.length))
   }
   speechSynthesis.speak(utterance)
 }
