@@ -1134,7 +1134,7 @@
     // or the system voices (the device's own), as chosen in Select Voices (cloud unless
     // changed there). A system voice not chosen is
     // the language's first voice for the player and second for the opponent.
-    if (!cloudVoicesOn()) {
+    if (!cloudVoicesOn() || trainerUsesDeviceVoice()) {
       const system = systemVoice(!usePlayerVoice)
       speakDeviceVoice(whatToSay, system.lang, system.name, !usePlayerVoice)
       return
@@ -1164,6 +1164,36 @@
   const RELEASE_MIC_FOR_SPEECH = IS_APPLE_MOBILE && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)
   var phrasesSpeaking = 0            // device-voice phrases started and not yet finished
   var microphoneReleased = false     // released for speech, to be reopened
+
+  // The opening trainer's normal mode speaks with the device's own voice (on the
+  // phone, no connection needed); its car mode keeps the page's voices, which
+  // keep the microphone working over a Bluetooth hands-free.
+  function trainerUsesDeviceVoice() {
+    if (showState.value != SHOW_OPENING_TRAINER)
+      return false
+    try {
+      return localStorage.getItem("trainer_voice_mode") != "car"
+    } catch (e) {
+      return true
+    }
+  }
+
+  // a phrase whose end iOS never reports would keep the microphone closed:
+  // after 2 seconds of silence, count it as ended
+  var quietSince = 0
+  setInterval(() => {
+    if (phrasesSpeaking > 0 && !speechSynthesis.speaking) {
+      if (quietSince == 0)
+        quietSince = Date.now()
+      else if (Date.now() - quietSince > 2000) {
+        quietSince = 0
+        phrasesSpeaking = 1
+        speechFinished()
+      }
+    }
+    else
+      quietSince = 0
+  }, 1000)
 
   function startSpeechOnApple() {
     phrasesSpeaking++
@@ -1269,8 +1299,11 @@
   // released for it and reopened afterwards.
   function speakDeviceVoice(text, lang, name, forOpponent) {
     if (IS_APPLE_MOBILE) {
+      // when the microphone is closed for the phrase, iOS switches its audio
+      // and the first word would be cut off: wait a moment
+      const switching = RELEASE_MIC_FOR_SPEECH && !microphoneReleased && mediaStream != null
       startSpeechOnApple()
-      speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished)
+      setTimeout(() => speakWithDeviceVoice(text, lang, name, forOpponent, speechFinished), switching ? 400 : 0)
     }
     else
       speakWithDeviceVoice(text, lang, name, forOpponent)
